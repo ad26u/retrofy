@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: file: data:; media-src file:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Retrofy</title>
+<link rel="stylesheet" href="styles/aero.css">
+</head>
+<body data-theme="aero">
+<div id="sky" class="sky"></div>
+<div id="bg-host" class="bg-host"></div>
+<div id="ambient" aria-hidden="true"></div>
+<div id="bubbles" class="bubble-layer"></div>
+
+<section id="splash" class="screen on">
+  <div class="center">
+    <div class="orb"><span>&#9835;</span></div>
+    <div class="title">Retrofy</div>
+    <div class="sub" id="splash-sub">Welcome back</div>
+    <div class="bar"><i id="splash-bar"></i></div>
+    <div class="small" id="splash-step">Starting up…</div>
+  </div>
+</section>
+
+<section id="connect" class="screen">
+  <div class="center glass panel-connect">
+    <div class="orb small-orb"><span>&#9835;</span></div>
+    <h2>Connect to Spotify</h2>
+    <div id="connect-clientid">
+      <p>Paste the Client ID from your Spotify developer app.</p>
+      <input id="clientid-input" class="aero-input" placeholder="Client ID" spellcheck="false">
+      <div class="err" id="clientid-err"></div>
+      <div class="btn" id="clientid-save">Save</div>
+    </div>
+    <div id="connect-login" hidden>
+      <p>Your browser will open so you can sign in.</p>
+      <div class="btn" id="login-btn">Connect Spotify</div>
+      <div class="err" id="login-err"></div>
+    </div>
+  </div>
+</section>
+
+<section id="library" class="screen">
+  <div id="bar-zone" aria-hidden="true"></div>
+  <div class="taskbar glass-bar">
+    <b>Retrofy</b>
+    <select id="source-select" class="aero-select"></select>
+    <input id="search-input" class="aero-input search" placeholder="Search songs" spellcheck="false">
+    <div class="btn small-btn" id="keys-btn" role="button" tabindex="0" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">⌨</div>
+    <div class="btn small-btn" id="focus-btn" role="button" tabindex="0" title="Focus mode (F)">Focus</div>
+    <div class="btn small-btn" id="mini-btn" role="button" tabindex="0" title="Mini player (M)">Mini</div>
+    <div class="btn small-btn" id="stats-btn" role="button" tabindex="0" title="What you listened to (S)">Listened</div>
+    <div class="btn small-btn" id="dark-btn" role="button" tabindex="0" aria-pressed="false" title="Dark mode (D)">☀ Light</div>
+    <div class="btn small-btn" id="theme-btn" role="button" tabindex="0" title="Change the app theme">Theme: Aero</div>
+    <div class="btn small-btn" id="deck-btn" title="Change the CD player style">Player: Discman</div>
+    <div class="btn small-btn" id="lyrics-btn" role="button" tabindex="0" title="Show or hide lyrics">Lyrics: On</div>
+    <div class="btn small-btn" id="sound-btn" role="button" tabindex="0" title="Turn device sounds on or off">Sound: On</div>
+    <div class="btn small-btn" id="blur-btn" title="Blur the background cover">Blur: On</div>
+    <div class="btn small-btn" id="bg-btn">＋ Background</div>
+  </div>
+  <div class="stack" id="stack"><div class="disc" id="disc"><div class="face"></div></div></div>
+  <div class="deck discman" id="deck" role="button" tabindex="0" title="Click for focus mode · drop a song here to play it">
+    <div class="spk l"></div><div class="spk r"></div>
+    <div class="mwin"><div class="mwin-title">Now Playing</div><div class="screen-art"></div><div class="viz"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="body">
+      <div class="well"><div class="slot"><div class="face"></div></div></div>
+      <div class="tray"><div class="slot"><div class="face"></div></div></div>
+      <div class="lid"><div class="lid-window"></div></div>
+      <div class="lcd" id="deck-lcd">NO DISC</div>
+      <div class="led"></div>
+      <div class="screen-art"></div>
+      <div class="water"></div>
+      <div class="dpad"></div>
+      <div class="fbtns"><i></i><i></i><i></i><i></i></div>
+      <div class="wheel"><b></b><span class="w-menu">≡</span><span class="w-prev">⏮</span><span class="w-next">⏭</span><span class="w-play">⏯</span></div>
+      <div class="cart"><div class="slot"><div class="face"></div></div></div>
+    </div>
+  </div>
+  <div class="panel glass" id="lib-panel">
+    <div class="star" id="star-btn" role="button" tabindex="0" aria-pressed="false" title="Add to your shelf">☆</div>
+    <div class="small dim" id="now-label">Nothing playing</div>
+    <h2 id="sel-title">—</h2>
+    <p id="sel-artist">—</p>
+    <div class="prog" id="p-prog"><i id="p-prog-fill"></i></div>
+    <div class="times small dim"><span id="p-pos">0:00</span><span id="p-dur">0:00</span></div>
+    <div class="ctrls">
+      <div class="cb" id="p-prev" title="Previous">&#9198;</div>
+      <div class="cb big" id="play-btn" title="Play">&#9654;</div>
+      <div class="cb" id="p-next" title="Next">&#9197;</div>
+    </div>
+  </div>
+  <div class="empty glass" id="lib-empty" hidden></div>
+  <div id="lyrics" aria-live="polite" data-state="loading">
+    <div class="lyr-head">Lyrics</div>
+    <div id="lyr-list"></div>
+    <div id="lyr-msg"></div>
+    <div id="lyr-note" class="lyr-note"></div>
+  </div>
+  <div class="shelf glass" id="shelf" aria-label="Your shelf" hidden></div>
+  <div class="focus-hint small" aria-hidden="true">Click the player or press Esc to exit</div>
+  <div class="hint small">Scroll or click to pick · click again or Play to start</div>
+</section>
+
+
+<div id="stats-wrap" class="overlay" hidden><div id="stats" class="stats glass" role="dialog" aria-label="What you listened to" hidden></div></div>
+<div id="overlay" class="overlay" hidden></div>
+
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+import { $, isErr } from './ui.mjs';
+import { createStack } from './stack.mjs';
+
+const aero = window.aero;
+
+export const state = { sources: [], source: null, tracks: [], nextOffset: null, loading: false, query: '', lastSource: null };
+const hooks = { onUserSelect: () => {}, onSelection: () => {}, onActivate: () => {}, onSourceChange: () => {}, onAuthLost: () => {} };
+
+let stack;
+
+export function setHooks(h) { Object.assign(hooks, h); }
+export const selectedTrack = () => state.tracks[stack?.selected ?? 0] || null;
+export const stackApi = () => stack;
+
+function check(r) {
+  if (isErr(r)) {
+    if (r.error === 'AUTH_LOST') hooks.onAuthLost();
+    throw Object.assign(new Error(r.message), { code: r.error });
+  }
+  return r;
+}
+
+function showEmpty(text) {
+  $('lib-empty').hidden = !text;
+  $('lib-empty').textContent = text || '';
+  $('lib-panel').hidden = !!text;
+}
+
+function fillSelect() {
+  const sel = $('source-select');
+  sel.innerHTML = '';
+  const groups = [['Your library', s => s.kind === 'liked'], ['Your playlists', s => s.kind === 'playlist'], ['Albums', s => s.kind === 'album'], ['Spotify and followed', s => s.kind === 'spotify-playlist']];
+  for (const [label, f] of groups) {
+    const list = state.sources.filter(f);
+    if (!list.length) continue;
+    const g = document.createElement('optgroup'); g.label = label;
+    for (const s of list) { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; g.appendChild(o); }
+    sel.appendChild(g);
+  }
+}
+
+const sourceCoverItem = s => ({ id: s.id, uri: null, name: s.name, artists: 'Playlist · press Play to start', imageUrl: s.imageUrl, durationMs: 0, isSourceCover: true });
+
+async function loadSource(source) {
+  state.source = source;
+  state.tracks = [];
+  state.nextOffset = null;
+  $('bg-btn').hidden = source.kind === 'search';
+  hooks.onSourceChange(source);
+  if (!source.listable) {
+    state.tracks = [sourceCoverItem(source)];
+    showEmpty('');
+    stack.setItems(state.tracks);
+    return;
+  }
+  const r = source.kind === 'search'
+    ? check(await aero.library.search(state.query, 0))
+    : check(await aero.library.tracks(source, 0));
+  if (state.source !== source) return;
+  state.tracks = r.tracks;
+  state.nextOffset = r.nextOffset;
+  showEmpty(r.tracks.length ? '' : source.kind === 'search' ? 'No songs found' : 'This playlist is empty');
+  stack.setItems(state.tracks);
+}
+
+async function loadMore() {
+  const source = state.source;
+  if (!source || state.loading || state.nextOffset == null) return;
+  state.loading = true;
+  try {
+    const r = source.kind === 'search'
+      ? check(await aero.library.search(state.query, state.nextOffset))
+      : check(await aero.library.tracks(source, state.nextOffset));
+    if (state.source !== source) return;
+    state.tracks = state.tracks.concat(r.tracks);
+    state.nextOffset = r.nextOffset;
+    stack.setItems(state.tracks, { keepSelection: true });
+  } finally { state.loading = false; }
+}
+
+function setPanel(t) {
+  $('sel-title').textContent = t ? t.name : '—';
+  $('sel-artist').textContent = t ? t.artists : '—';
+}
+
+export async function startLibrary({ onAuthLost }) {
+  hooks.onAuthLost = onAuthLost;
+  if (!stack) stack = createStack($('stack'), {
+    onSelect: i => { setPanel(state.tracks[i]); hooks.onSelection(state.tracks[i]); },
+    onUserSelect: () => hooks.onUserSelect(),
+    onActivate: i => hooks.onActivate(i),
+    onNearEnd: () => { loadMore().catch(() => {}); },
+  });
+
+  state.sources = check(await aero.library.sources());
+  fillSelect();
+  $('source-select').onchange = () => {
+    const s = state.sources.find(x => x.id === $('source-select').value);
+    $('search-input').value = ''; state.query = '';
+    if (s) loadSource(s).catch(() => showEmpty("Couldn't load this. Try again."));
+  };
+
+  let t;
+  let lastQuery = '';
+  const norm = v => v.trim().replace(/\s+/g, ' ');
+  function runSearch() {
+    clearTimeout(t);
+    const q = norm($('search-input').value);
+    if (q.toLowerCase() === lastQuery.toLowerCase()) return; // same words: nothing new to fetch
+    lastQuery = q;
+    state.query = q;
+    if (!q) { if (state.lastSource) loadSource(state.lastSource).catch(() => {}); return; }
+    if (state.source?.kind !== 'search') state.lastSource = state.source;
+    loadSource({ kind: 'search', id: 'search:' + q, uri: null, name: 'Search', imageUrl: null, listable: true }).catch(() => showEmpty("Search failed. Try again."));
+  }
+  $('search-input').oninput = () => { clearTimeout(t); t = setTimeout(runSearch, 400); };
+  $('search-input').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runSearch(); } };
+  $('source-select').addEventListener('change', () => { lastQuery = ''; });
+
+  if (state.sources.length) {
+    state.lastSource = state.sources[0];
+    await loadSource(state.sources[0]).catch(() => showEmpty("Couldn't load this. Try again."));
+  }
+}

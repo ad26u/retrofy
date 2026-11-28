@@ -1,0 +1,238 @@
+import { $, isErr, aeroMessage } from './ui.mjs';
+import { formatTime, reconcileSample, displayProgress } from './progress.mjs';
+import { now, refreshLibraryBackground } from './bgController.mjs';
+import { deck } from './deckController.mjs';
+import { playSound } from './sounds.mjs';
+import { currentLine } from './lyrics.mjs';
+import { renderLyricsList, markLyrics } from './lyricsView.mjs';
+import { state, stackApi, selectedTrack } from './library.mjs';
+
+const aero = window.aero;
+const POLL_MS = 1500;
+let sample = null;
+let pollTimer = null;
+let rafId = null;
+let lastTrackId = null;
+let onAuthLost = () => {};
+let onPlaySelected = () => {};
+let onListen = () => {};
+let queueSource = null;
+let inFlight = false;
+let seq = 0;
+let shuffle = true;
+let pendingSkip = null;
+const SKIP_GRACE_MS = 3500;
+const RESTART_AFTER_MS = 3000;
+
+const PLAY = '&#9654;';
+const PAUSE = '&#10074;&#10074;';
+
+function selectedIsPlaying() {
+  const sel = selectedTrack();
+  return !!(sel && now.track && sel.uri && sel.uri === now.track.uri);
+}
+
+export function updatePlayButton() {
+  const playingSelected = selectedIsPlaying() && sample?.isPlaying;
+  $('play-btn').innerHTML = playingSelected ? PAUSE : PLAY;
+  $('play-btn').title = playingSelected ? 'Pause' : selectedIsPlaying() ? 'Resume' : 'Play this song';
+}
+
+function render(st) {
+  if (!st || !st.track) {
+    $('now-label').textContent = 'Nothing playing';
+    deck.setArt(null); deck.hasDisc(false); deck.setPlaying(false); deck.setLcd('NO DISC');
+    $('p-pos').textContent = '0:00'; $('p-dur').textContent = '0:00';
+    setFill(0);
+    sample = null;
+    updatePlayButton();
+    return;
+  }
+  $('now-label').textContent = `Now playing · ${st.track.name} — ${st.track.artists}`;
+  deck.setArt(st.track.imageUrl); deck.hasDisc(true); deck.setPlaying(!!st.isPlaying);
+  deck.setLcd(`${st.isPlaying ? '▶' : '❚❚'} ${st.track.name} — ${st.track.artists}`);
+  $('p-dur').textContent = formatTime(st.durationMs);
+  updatePlayButton();
+}
+
+let lyr = { kind: 'loading', lines: [] };
+let lyrKey = null;
+let lastIdx = null;
+
+function showLyrics(next) {
+  lyr = next;
+  lastIdx = null;
+  renderLyricsList($('lyrics'), lyr);
+  $('lyr-note').textContent = lyr.kind === 'plain' ? 'Not synced' : '';
+}
+
+async function loadLyrics(track) {
+  const key = track ? track.uri : null;
+  if (key === lyrKey) return;
+  lyrKey = key;
+  showLyrics({ kind: track ? 'loading' : 'none', lines: [] });
+  if (!track || !aero.lyrics) return;
+  const r = await aero.lyrics.get(track);
+  if (lyrKey !== key) return;
+  showLyrics(isErr(r) || !r ? { kind: 'none', lines: [] } : r);
+}
+
+function renderLyrics(posMs) {
+  const box = $('lyrics');
+  if (!box || box.hidden || !lyr.lines?.length) return;
+  const i = Math.max(0, currentLine(lyr.lines, posMs));
+  if (i === lastIdx) return;
+  lastIdx = i;
+  markLyrics(box, i);
+}
+
+window.addEventListener('resize', () => { if (lastIdx !== null) markLyrics($('lyrics'), lastIdx); });
+
+function setFill(frac) {
+  $('p-prog-fill').style.clipPath = `inset(0 ${((1 - frac) * 100).toFixed(3)}% 0 0)`;
+}
+
+let lastPosText = '';
+function tick() {
+  const pos = sample ? displayProgress(sample, Date.now()) : 0;
+  renderLyrics(pos);
+  if (sample) {
+    setFill(sample.durationMs ? pos / sample.durationMs : 0);
+    const txt = formatTime(pos);
+    if (txt !== lastPosText) { lastPosText = txt; $('p-pos').textContent = txt; }
+  }
+  rafId = requestAnimationFrame(tick);
+}
+
+async function refreshQueueStack() {
+  if (!queueSource || state.source !== queueSource) return;
+  const q = await aero.player.queue();
+  if (isErr(q) || !q.length || state.source !== queueSource) return;
+  state.tracks = q;
+  state.nextOffset = null;
+  stackApi().setItems(q);
+}
+
+const HIDDEN_POLL_MS = 10000; // window hidden: keep counting listening time, but check Spotify less
+let lastPollAt = 0;
+async function poll() {
+  if (inFlight || !pollTimer) return;
+  if (document.hidden && Date.now() - lastPollAt < HIDDEN_POLL_MS) return;
+  lastPollAt = Date.now();
+  inFlight = true;
+  const mySeq = ++seq;
+  let st;
+  try { st = await aero.player.state(); } finally { inFlight = false; }
+  if (mySeq !== seq) return;
+  if (isErr(st)) { if (st.error === 'AUTH_LOST') { stopPolling(); onAuthLost(); } return; }
+  if (st) shuffle = !!st.shuffle;
+  onListen(st?.track || null, !!st?.isPlaying, Date.now());
+  if (pendingSkip) {
+    const late = Date.now() < pendingSkip.until;
+    if (late && st?.track?.id !== pendingSkip.id) return; // Spotify has not caught up yet
+    pendingSkip = null;
+  }
+  const t = Date.now();
+  sample = st && st.track ? reconcileSample(sample, { trackId: st.track.id, progressMs: st.progressMs, durationMs: st.durationMs, isPlaying: st.isPlaying, sampledAt: t }, t) : null;
+  render(st);
+  const id = st?.track?.id || null;
+  if (id !== lastTrackId) {
+    lastTrackId = id;
+    now.track = st?.track || null;
+    now.contextUri = st?.contextUri || null;
+    loadLyrics(now.track);
+    followInStack(st?.track);
+    if (!selectedTrack()) refreshLibraryBackground();
+    refreshQueueStack();
+    updatePlayButton();
+  }
+}
+
+function followInStack(track) {
+  if (!track || !stackApi()) return;
+  const i = state.tracks.findIndex(t => t.uri && t.uri === track.uri);
+  if (i >= 0 && i !== stackApi().selected) stackApi().select(i);
+}
+
+export function stopPolling() {
+  clearInterval(pollTimer); pollTimer = null;
+  if (rafId) cancelAnimationFrame(rafId); rafId = null;
+}
+
+function startPolling() {
+  if (!pollTimer) pollTimer = setInterval(poll, POLL_MS);
+  if (!rafId) rafId = requestAnimationFrame(tick);
+}
+
+async function act(fn) {
+  playSound('button');
+  seq++;
+  const r = await fn();
+  if (isErr(r)) {
+    pendingSkip = null;
+    if (r.error === 'AUTH_LOST') { stopPolling(); onAuthLost(); return; }
+    if (r.error === 'NO_DEVICE') aeroMessage({ title: "Spotify isn't open", body: 'Open Spotify on this computer, then try again.', actionLabel: 'Try again', onAction: () => act(fn), secondaryLabel: 'Cancel' });
+    else if (r.error === 'RATE_LIMITED') aeroMessage({ title: 'Spotify is busy', body: r.message });
+  }
+  setTimeout(poll, 300);
+}
+
+// Show the skip before Spotify confirms it. Only when the next song is known for sure.
+function optimisticSkip(dir) {
+  if (!sample || !now.track) return;
+  const t0 = Date.now();
+  if (dir < 0 && displayProgress(sample, t0) > RESTART_AFTER_MS) {
+    sample = { ...sample, progressMs: 0, sampledAt: t0, corr: 0 };
+    return;
+  }
+  if (shuffle) return;
+  const i = state.tracks.findIndex(t => t.uri && t.uri === now.track.uri);
+  const t = i >= 0 ? state.tracks[i + dir] : null;
+  if (!t || t.isSourceCover || !t.uri) return;
+  now.track = t;
+  lastTrackId = t.id;
+  sample = { trackId: t.id, progressMs: 0, durationMs: t.durationMs || 0, isPlaying: true, sampledAt: t0 };
+  pendingSkip = { id: t.id, until: t0 + SKIP_GRACE_MS };
+  render({ track: t, isPlaying: true, durationMs: t.durationMs || 0 });
+  loadLyrics(t);
+  followInStack(t);
+}
+
+let inited = false;
+export function initPlayer({ onAuthLost: authLost, playSelected, onListen: listen = () => {} }) {
+  onListen = listen;
+  onAuthLost = authLost;
+  onPlaySelected = playSelected;
+  startPolling();
+  if (inited) { poll(); return; }
+  inited = true;
+  $('play-btn').onclick = () => {
+    if (!selectedIsPlaying()) { onPlaySelected(); return; }
+    if (sample) {
+      sample = { ...sample, progressMs: displayProgress(sample, Date.now()), isPlaying: !sample.isPlaying, sampledAt: Date.now(), corr: 0 };
+      deck.setPlaying(sample.isPlaying);
+      updatePlayButton();
+    }
+    act(() => aero.player.toggle());
+  };
+  $('p-next').onclick = () => { optimisticSkip(1); act(() => aero.player.next()); };
+  $('p-prev').onclick = () => { optimisticSkip(-1); act(() => aero.player.previous()); };
+  $('p-prog').onclick = e => {
+    if (!sample) return;
+    const r = $('p-prog').getBoundingClientRect();
+    const ms = ((e.clientX - r.left) / r.width) * sample.durationMs;
+    sample = { ...sample, progressMs: ms, sampledAt: Date.now(), corr: 0 };
+    act(() => aero.player.seek(ms));
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  poll();
+}
+
+export function startedPlaying(source, track) {
+  queueSource = source.listable ? null : source;
+  lastTrackId = null;
+  now.track = track;
+  sample = track ? { trackId: track.id, progressMs: 0, durationMs: track.durationMs || 0, isPlaying: true, sampledAt: Date.now() } : sample;
+  render({ track, isPlaying: true, durationMs: track?.durationMs || 0 });
+  setTimeout(poll, 400);
+}

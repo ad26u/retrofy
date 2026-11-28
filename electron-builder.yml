@@ -1,0 +1,19 @@
+appId: com.ahmad.retrofy
+productName: Retrofy
+directories:
+  output: dist
+  buildResources: build
+files:
+  - src/**/*
+  - package.json
+win:
+  target: nsis
+  icon: build/icon.png
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target: dir
+  category: public.app-category.music
+  icon: build/icon.png
+  identity: null
