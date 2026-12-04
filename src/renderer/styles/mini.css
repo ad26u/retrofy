@@ -5,7 +5,8 @@ body.mini-body{display:flex;align-items:center;justify-content:center;padding:6p
 @keyframes miniIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 .mini .cb,.m-expand{-webkit-app-region:no-drag}
 .m-art{flex:0 0 76px;height:76px;border-radius:8px;background:rgba(255,255,255,.25) center/cover no-repeat;box-shadow:0 3px 10px rgba(0,0,0,.35)}
-[data-theme="aero"] .m-art{border-radius:50%}
+[data-theme="aero"] .m-art,[data-theme="vinyls"] .m-art{border-radius:50%}
+.mini .m-title{font-family:var(--dfont);font-weight:var(--dweight)}
 .m-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .m-title{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m-artist{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -15,6 +16,5 @@ body.mini-body{display:flex;align-items:center;justify-content:center;padding:6p
 .mini .cb.big{width:40px;height:40px;font-size:14px}
 .m-expand{position:absolute;top:5px;right:7px;font-size:11px;opacity:.55;cursor:pointer;transition:opacity .2s}
 .m-expand:hover{opacity:1}
-[data-theme="xp"] .mini.glass{border-top-width:6px}
 @media (prefers-reduced-motion: reduce){.mini{animation:none}}
 .m-prog i{clip-path:inset(0 calc((1 - var(--fill, 0)) * 100%) 0 0)}

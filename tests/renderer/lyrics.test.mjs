@@ -22,19 +22,19 @@ test('lyricView covers every state, with ♪ for gaps and long intros', () => {
   expect(lyricView({ kind: 'plain', lines: L }, 9500)).toMatchObject({ state: 'plain', cur: 'Two', note: 'Not synced' });
 });
 
-test('smooth list: all lines rendered, current one marked, list glides with a transition; fixed column; focus splits left/right', () => {
-  const css = fs.readFileSync('src/renderer/styles/aero.css', 'utf8');
+test('smooth list: all lines rendered, current one marked, list glides; sits like subtitles above the shelf; bigger in focus', () => {
+  const css = fs.readFileSync('src/renderer/styles/app.css', 'utf8');
   expect(css).toMatch(/#lyr-list\{[^}]*transition:transform [.\d]+s cubic-bezier/);
   expect(css).toMatch(/#lyr-list \.ln\{[^}]*transition:[^}]*opacity/);
   const box = css.match(/\n#lyrics\{[^}]*\}/)[0];
-  for (const p of ['left:', 'right:', 'top:', 'bottom:', 'mask']) expect(box).toContain(p);
-  expect(css).toMatch(/body\.focus \.deck\{[^}]*left:25%/);
-  expect(css).toMatch(/body\.focus #lyrics\{[^}]*left:5\d%/);
+  for (const p of ['left:', 'top:', 'height:', 'mask']) expect(box).toContain(p);
+  expect(css).toMatch(/body\.focus #lyrics\{[^}]*height:/);
 });
 
-test('every theme styles the lyrics box', () => {
-  const css = fs.readFileSync('src/renderer/styles/aero.css', 'utf8');
-  for (const t of ['aero', 'psp', 'xp', 'ipod', 'y2k']) expect(css).toContain(`[data-theme="${t}"] #lyrics`);
+test('lyrics take the era\'s own ink and title font', () => {
+  const css = fs.readFileSync('src/renderer/styles/app.css', 'utf8');
+  expect(css.match(/\n#lyrics\{[^}]*\}/)[0]).toContain('color:var(--ink)');
+  expect(css).toMatch(/#lyr-list \.ln\.cur\{[^}]*font-family:var\(--dfont\)/);
 });
 
 test('lyrics load for the playing song, the toggle hides them and is remembered', async () => {

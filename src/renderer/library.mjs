@@ -1,10 +1,11 @@
 import { $, isErr } from './ui.mjs';
-import { createStack } from './stack.mjs';
+import { createShelf3d } from './shelf3d.mjs';
+import { deck } from './deckController.mjs';
 
 const aero = window.aero;
 
 export const state = { sources: [], source: null, tracks: [], nextOffset: null, loading: false, query: '', lastSource: null };
-const hooks = { onUserSelect: () => {}, onSelection: () => {}, onActivate: () => {}, onSourceChange: () => {}, onAuthLost: () => {} };
+const hooks = { onUserSelect: () => {}, onPass: () => {}, onSelection: () => {}, onActivate: () => {}, onDrop: () => {}, onSourceChange: () => {}, onAuthLost: () => {} };
 
 let stack;
 
@@ -85,10 +86,16 @@ function setPanel(t) {
 
 export async function startLibrary({ onAuthLost }) {
   hooks.onAuthLost = onAuthLost;
-  if (!stack) stack = createStack($('stack'), {
+  if (!stack) stack = createShelf3d({
+    host: $('library'), scene: $('scene'), recs: $('recs'),
+    rigs: [$('rig0'), $('rig'), $('rig2')], lip: document.querySelector('#rig2 .lip'),
+    deckEl: $('deck'), deck,
+  }, {
     onSelect: i => { setPanel(state.tracks[i]); hooks.onSelection(state.tracks[i]); },
     onUserSelect: () => hooks.onUserSelect(),
+    onPass: i => hooks.onPass(i),
     onActivate: i => hooks.onActivate(i),
+    onDrop: i => hooks.onDrop(i),
     onNearEnd: () => { loadMore().catch(() => {}); },
   });
 

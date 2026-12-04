@@ -2,11 +2,11 @@
 import fs from 'node:fs';
 import { body, until, fakeAero } from './helpers.mjs';
 
-test('focus CSS hides the library and centres the device', () => {
-  const css = fs.readFileSync('src/renderer/styles/aero.css', 'utf8');
-  expect(css).toMatch(/body\.focus #stack,body\.focus #shelf,body\.focus \.hint/);
-  expect(css).toMatch(/body\.focus \.deck\{[^}]*left:50%/);
-  expect(css).toMatch(/body\.focus \.panel\{/);
+test('focus mode blurs the shelf back and brings the player and the words forward', () => {
+  const css = fs.readFileSync('src/renderer/styles/app.css', 'utf8');
+  expect(css).toMatch(/body\.focus #library \.scene\{filter:blur/);
+  expect(css).toMatch(/body\.focus #library \.top,body\.focus #library \.now,body\.focus #library \.dig/);
+  expect(css).toMatch(/body\.focus #lyrics\{/);
 });
 
 test('Focus button, F and Escape toggle focus mode; F is ignored while typing', async () => {

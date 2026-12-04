@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Your Spotify, dressed up as the music players you grew up with.</b><br>
-  Frutiger Aero glass · a handheld game console · Windows XP · a click-wheel MP3 player · Y2K chrome
+  A record crate · a Y2K tape rack · Frutiger Aero CDs · a 2004 PC desk · an iPod-era shelf
 </p>
 
 <p align="center">
@@ -16,39 +16,43 @@
 </p>
 
 <p align="center">
-  <img src="docs/screens/aero.jpg" alt="Retrofy in the Aero theme" width="880">
+  <img src="docs/screens/vinyls.jpg" alt="Retrofy in the Vinyls room" width="880">
 </p>
 
-Retrofy is a desktop app for macOS and Windows. It shows your Spotify library as a pile of album cases. Flick through them, pick one, and watch the cover fly into a retro device while the official Spotify app plays the song. Retrofy is the remote control and the show; Spotify does the playing.
+Retrofy is a desktop app for macOS and Windows. Your Spotify songs stand on a real 3D shelf, as records, tapes, CDs or album covers. Move the mouse over the shelf to flip through them, then click the one in front, or pick it up and drop it onto the player yourself. The official Spotify app plays the song; Retrofy is the remote control and the show.
 
-## Five eras, five devices
+## Five rooms, five shelves, five players
 
-Each theme is a whole world, with its own case, disc and player. The devices are original designs, inspired by an era, not copies of real products.
-
-| | |
-|---|---|
-| <img src="docs/screens/psp.jpg" alt="Handheld theme"> | <img src="docs/screens/xp.jpg" alt="XP theme"> |
-| **PSP-style handheld**: the cover becomes a disc and slides into the console | **XP desktop**: a CD slides out of the jewel case into a desktop PC |
-| <img src="docs/screens/ipod.jpg" alt="Click-wheel theme"> | <img src="docs/screens/y2k.jpg" alt="Y2K theme"> |
-| **Click-wheel player**: cover flow, and the cover flies onto the screen | **Y2K**: chrome, glitter, and a portable CD player |
-
-Every theme also has a **dark mode**. Press **D**, or let it follow your Mac.
+Each era is a whole room with its own shelf, its own media and its own player. The players are original designs, inspired by an era, not copies of real products.
 
 | | |
 |---|---|
-| <img src="docs/screens/aero-dark.jpg" alt="Aero dark"> | <img src="docs/screens/ipod-dark.jpg" alt="Click-wheel dark"> |
+| <img src="docs/screens/vinyls.jpg" alt="Vinyls"> | <img src="docs/screens/y2k.jpg" alt="Y2K"> |
+| **Vinyls**: an antique wooden crate of record sleeves and a wooden turntable | **Y2K**: a glass shelf of cassette cases and a silver tape deck |
+| <img src="docs/screens/aero.jpg" alt="Aero"> | <img src="docs/screens/xp.jpg" alt="XP"> |
+| **Aero**: clear CD cases on a white shelf and a round aqua CD player | **XP**: burned CD-Rs with masking-tape labels and a PC whose tray slides out |
+| <img src="docs/screens/ipod.jpg" alt="iPod era"> | <img src="docs/screens/dig.jpg" alt="Dig"> |
+| **iPod era**: glossy album blocks on a piano-black shelf and a speaker dock | **Dig**: flip fast, slow down, and pull a few random songs to play as a set |
+
+Every room also has a **night** look. Press **D**, or let it follow your computer.
+
+| | |
+|---|---|
+| <img src="docs/screens/vinyls-dark.jpg" alt="Vinyls at night"> | <img src="docs/screens/y2k-dark.jpg" alt="Y2K at night"> |
 
 ## Features
 
-- **Smooth, spring-based motion.** Cases glide with physics, buttons press and bounce back, and controls respond before Spotify does.
-- **Synced lyrics**, styled per theme, from [LRCLIB](https://lrclib.net). Click the device for **focus mode**: song and controls on the left, lyrics on the right.
+- **A shelf you touch.** It tilts with your mouse, the one in front comes forward and opens, and a soft flick sounds as each one passes.
+- **Pick it up yourself.** Drag the record, tape or CD onto the player, or click it and watch it fly there.
+- **Dig** (**G**): pull 1 to 5 random songs, swap any of them, and play them as a set.
+- **Smooth, spring-based motion**, soft light from the window and dust, sparkles or bubbles floating in it.
+- **Synced lyrics** from [LRCLIB](https://lrclib.net), shown like subtitles above the shelf. Click the player for **focus mode**.
 - **Mini player.** A small always-on-top window that floats over everything (**M**).
 - **What you listened to.** Minutes, plays, top songs and artists, from Retrofy's own history or straight from Spotify (**S**).
-- **Your cover as the background**, blurred or sharp, or your own image or video.
-- **Favourites shelf**, retro **sounds**, **time-of-day** ambience, and **keyboard shortcuts** for everything (**?**).
+- **Favourites**, era **sounds**, and **keyboard shortcuts** for everything (**?**).
 
 <p align="center">
-  <img src="docs/screens/focus-ipod.jpg" alt="Focus mode with lyrics" width="49%">
+  <img src="docs/screens/focus.jpg" alt="Focus mode" width="49%">
   <img src="docs/screens/stats.jpg" alt="What you listened to" width="49%">
 </p>
 <p align="center">
@@ -94,11 +98,12 @@ Double-click **`Build Retrofy.command`**. It builds Retrofy, puts it in **Applic
 
 | Key | Does |
 |---|---|
+| ← → | Flip through the shelf |
+| Enter | Play the one in front |
 | Space | Play / pause |
-| ← → | Previous / next song |
-| ↑ ↓ | Flip through the cases |
-| Enter | Play the selected song |
-| T / D | Change theme / dark mode |
+| N / P | Next / previous song |
+| G | Dig |
+| T / D | Change era / night look |
 | F | Focus mode |
 | M | Mini player |
 | S | What you listened to |

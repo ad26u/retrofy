@@ -22,7 +22,11 @@ test('keyboard shortcuts drive the player and the list, and are ignored while ty
   key('ArrowUp');
   expect(document.getElementById('sel-title').textContent).toBe('Song a');
   key('ArrowRight');
+  expect(document.getElementById('sel-title').textContent).toBe('Song b');
   key('ArrowLeft');
+  expect(document.getElementById('sel-title').textContent).toBe('Song a');
+  key('n');
+  key('p');
   expect(await until(() => calls.next === 1 && calls.previous === 1)).toBe(true);
   key('Enter');
   expect(await until(() => calls.play.length === 1)).toBe(true);

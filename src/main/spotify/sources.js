@@ -43,6 +43,8 @@ function buildPlayRequest(source, track, loadedTracks) {
     }
     case 'search':
       return { uris: [track.uri] };
+    case 'set':
+      return { uris: loadedTracks.map(t => t.uri) };
     case 'spotify-playlist':
       return track ? { context_uri: source.uri, offset: { uri: track.uri } } : { context_uri: source.uri };
     default:

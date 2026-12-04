@@ -42,3 +42,9 @@ test('spotify-playlist with a chosen queue track plays from that track', () => {
   expect(buildPlayRequest({ kind: 'spotify-playlist', uri: 'spotify:playlist:d' }, { uri: 'spotify:track:t' }, []))
     .toEqual({ context_uri: 'spotify:playlist:d', offset: { uri: 'spotify:track:t' } });
 });
+
+test('a dug-up set plays its picks in order', () => {
+  const { buildPlayRequest } = require('../../../src/main/spotify/sources');
+  const picks = [{ uri: 'spotify:track:c' }, { uri: 'spotify:track:a' }, { uri: 'spotify:track:f' }];
+  expect(buildPlayRequest({ kind: 'set', id: 'set', uri: null, name: 'Dig' }, picks[0], picks)).toEqual({ uris: ['spotify:track:c', 'spotify:track:a', 'spotify:track:f'] });
+});

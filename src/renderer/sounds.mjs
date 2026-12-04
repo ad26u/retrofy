@@ -1,13 +1,13 @@
 const MAP = {
-  aero: { select: 'bubble-blip', load: 'bubble-rise', insert: 'splash', button: 'glass-tap' },
-  psp: { select: 'soft-click', load: 'cart-slide', insert: 'snap', button: 'click' },
-  xp: { select: 'tick', load: 'tray-motor', insert: 'tray-thunk', button: 'click' },
-  ipod: { select: 'wheel-tick', load: 'click', insert: 'soft-click', button: 'wheel-tick' },
-  y2k: { select: 'chrome-click', load: 'cart-slide', insert: 'snap', button: 'chrome-click' },
+  vinyls: { select: 'flick', load: 'sleeve-slide', insert: 'needle-drop', button: 'soft-click' },
+  y2k: { select: 'flick', load: 'cart-slide', insert: 'snap', button: 'chrome-click' },
+  aero: { select: 'flick', load: 'bubble-rise', insert: 'splash', button: 'glass-tap' },
+  xp: { select: 'flick', load: 'tray-motor', insert: 'tray-thunk', button: 'click' },
+  ipod: { select: 'flick', load: 'click', insert: 'soft-click', button: 'wheel-tick' },
 };
 
 export function soundFor(theme, moment) {
-  return (MAP[theme] || MAP.aero)[moment];
+  return (MAP[theme] || MAP.vinyls)[moment];
 }
 
 let ctx = null;
@@ -52,7 +52,24 @@ function noise(c, { dur, gain = 0.12, freq = 1200, q = 0.8, sweepTo, at = 0, typ
   src.start(t); src.stop(t + dur + 0.02);
 }
 
+// A soft paper-and-cardboard flick as each item passes: quiet, and quieter still when flipping fast.
+let lastFlick = 0;
+function flick(c) {
+  const t = performance.now(), gap = t - lastFlick;
+  if (gap < 90) return;
+  lastFlick = t;
+  const len = Math.ceil(c.sampleRate * 0.06), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 300; f.Q.value = 0.8;
+  g.gain.value = Math.min(0.05, 0.012 + gap / 12000);
+  src.connect(f).connect(g).connect(c.destination); src.start();
+}
+
 const SYNTHS = {
+  flick,
+  'sleeve-slide': c => noise(c, { dur: 0.45, gain: 0.05, freq: 700, sweepTo: 1400, q: 0.7 }),
+  'needle-drop': c => { noise(c, { dur: 0.08, gain: 0.05, freq: 2500, q: 1.5 }); noise(c, { dur: 0.6, gain: 0.015, freq: 4000, q: 0.5, at: 0.08 }); },
   'bubble-blip': c => tone(c, { from: 520, to: 980, dur: 0.09, gain: 0.08 }),
   'bubble-rise': c => { tone(c, { from: 300, to: 900, dur: 0.35, gain: 0.07 }); tone(c, { from: 700, to: 1400, dur: 0.12, gain: 0.05, at: 0.25 }); },
   splash: c => { noise(c, { dur: 0.45, gain: 0.14, freq: 900, sweepTo: 300, q: 0.6 }); tone(c, { from: 240, to: 120, dur: 0.25, gain: 0.06 }); },

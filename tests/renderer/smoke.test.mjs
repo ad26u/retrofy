@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import fs from 'node:fs';
+import { rec, clickFront, isFront } from './helpers.mjs';
 
 const html = fs.readFileSync('src/renderer/index.html', 'utf8');
 const body = html.split(/<body[^>]*>/)[1].split('<script')[0];
@@ -29,15 +30,14 @@ test('boots to the library, plays a song, reaches the player screen', async () =
   await import('../../src/renderer/app.mjs');
   expect(await until(() => document.getElementById('library').classList.contains('on'))).toBe(true);
   expect(document.getElementById('bubbles').hidden).toBe(true);
-  const covers = document.querySelectorAll('#stack .cover');
-  expect(covers).toHaveLength(3);
-  expect(covers[1].classList.contains('placeholder')).toBe(true);
-  expect(document.getElementById('disc').classList.contains('out')).toBe(false);
+  expect(await until(() => document.querySelectorAll('#recs .rec').length === 3)).toBe(true);
+  expect(rec(1).getAttribute('style')).toMatch(/--art: ?none/); // no cover: the sleeve takes its spine colour
   expect(document.querySelectorAll('#source-select option')).toHaveLength(2);
 
-  covers[1].click();
+  rec(1).querySelector('.face').click();
   expect(document.getElementById('sel-title').textContent).toBe('Song b');
-  covers[1].click();
+  expect(await until(() => isFront(1))).toBe(true);
+  clickFront(1);
   expect(document.getElementById('deck').classList.contains('open')).toBe(true);
   expect(await until(() => calls.length === 1)).toBe(true);
   expect(calls[0][0].id).toBe('liked');

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { body, trk, until, wait, fakeAero } from './helpers.mjs';
+import { body, trk, until, wait, fakeAero , isFront } from './helpers.mjs';
 
 test('Next shows the next song right away, and a late Spotify answer does not flick it back', async () => {
   document.body.innerHTML = body;
@@ -20,7 +20,7 @@ test('Next shows the next song right away, and a late Spotify answer does not fl
   document.getElementById('p-next').click();
   await wait(40);
   expect(label()).toContain('Song b');
-  expect(document.querySelectorAll('#stack .cover')[1].classList.contains('sel')).toBe(true);
+  expect(await until(() => isFront(1), 1000)).toBe(true);
   for (let t = 0; t < 2000; t += 50) { await wait(50); expect(label()).toContain('Song b'); }
 
   document.getElementById('p-prev').click();

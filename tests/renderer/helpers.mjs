@@ -12,3 +12,11 @@ export function fakeAero(over = {}) {
     ...over,
   };
 }
+// The shelf: items by their place in the list, and playing the one in front with a plain click.
+export const rec = i => document.querySelector(`#recs .rec[data-i="${i}"]`);
+export const isFront = i => !!rec(i)?.classList.contains('front');
+export function clickFront(i) {
+  const ev = (type, target) => target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: 10, clientY: 10 }), { pointerId: 1 }));
+  ev('pointerdown', rec(i).querySelector('.face') || rec(i));
+  ev('pointerup', document.getElementById('scene'));
+}

@@ -25,11 +25,12 @@ test('dark button turns dark mode on and off, remembers it, and D does the same'
   expect(localStorage.getItem('aero.dark')).toBe('off');
 }, 15000);
 
-test('every theme has its own dark look', () => {
-  const css = fs.readFileSync('src/renderer/styles/aero.css', 'utf8');
-  for (const t of ['aero', 'psp', 'xp', 'ipod', 'y2k']) {
-    expect(css).toMatch(new RegExp(`body\\.dark\\[data-theme="${t}"\\] \\.glass\\{`));
-    expect(css).toMatch(new RegExp(`body\\.dark\\[data-theme="${t}"\\] #lyrics`));
+test('every era has its own night look', () => {
+  const css = fs.readFileSync('src/renderer/styles/eras.css', 'utf8');
+  for (const t of ['vinyls', 'y2k', 'aero', 'xp', 'ipod']) {
+    const vars = css.match(new RegExp(`body\\[data-theme="${t}"\\]\\{--wall1:light-dark\\([^)]*\\)`));
+    expect(vars, t).not.toBeNull();
   }
-  expect(css).toMatch(/body\.dark \.bg-layer\{[^}]*filter:brightness/);
+  const base = fs.readFileSync('src/renderer/styles/app.css', 'utf8');
+  expect(base).toMatch(/body\.dark\{color-scheme:dark\}/);
 });

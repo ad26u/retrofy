@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { body, trk, until, fakeAero } from './helpers.mjs';
+import { body, trk, until, fakeAero, isFront } from './helpers.mjs';
 
-test('when the playing song changes (skip), the stack moves to it', async () => {
+test('when the playing song changes (skip), the shelf flips to it', async () => {
   document.body.innerHTML = body;
   globalThis.requestAnimationFrame = cb => setTimeout(cb, 16);
   let playing = trk('a');
@@ -14,5 +14,5 @@ test('when the playing song changes (skip), the stack moves to it', async () => 
   expect(document.getElementById('sel-title').textContent).toBe('Song a');
   playing = trk('c');
   expect(await until(() => document.getElementById('sel-title').textContent === 'Song c', 5000)).toBe(true);
-  expect(document.querySelectorAll('#stack .cover')[2].classList.contains('sel')).toBe(true);
+  expect(await until(() => isFront(2))).toBe(true);
 }, 15000);

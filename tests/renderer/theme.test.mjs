@@ -1,23 +1,19 @@
 // @vitest-environment jsdom
-import fs from 'node:fs';
 import { body, until, fakeAero } from './helpers.mjs';
 import { THEMES, THEME_NAMES, nextTheme } from '../../src/renderer/theme.mjs';
+import { devicesFor } from '../../src/renderer/deck.mjs';
 
-test('five themes cycle in order and unknown falls back to aero', () => {
-  expect(THEMES).toEqual(['aero', 'psp', 'xp', 'ipod', 'y2k']);
-  expect(THEME_NAMES).toMatchObject({ aero: 'Aero', psp: 'PSP', xp: 'XP', ipod: 'iPod', y2k: 'Y2K' });
-  expect(nextTheme('aero')).toBe('psp');
-  expect(nextTheme('y2k')).toBe('aero');
-  expect(nextTheme('x')).toBe('aero');
+test('five eras cycle in order, PSP is gone, unknown falls back to Vinyls', () => {
+  expect(THEMES).toEqual(['vinyls', 'y2k', 'aero', 'xp', 'ipod']);
+  expect(THEME_NAMES).toEqual({ vinyls: 'Vinyls', y2k: 'Y2K', aero: 'Aero', xp: 'XP', ipod: 'iPod' });
+  expect(nextTheme('vinyls')).toBe('y2k');
+  expect(nextTheme('ipod')).toBe('vinyls');
+  expect(nextTheme('psp')).toBe('vinyls');
 });
 
-test('every non-default theme styles the shared pieces', () => {
-  const css = fs.readFileSync('src/renderer/styles/aero.css', 'utf8');
-  for (const t of ['psp', 'xp', 'ipod', 'y2k']) {
-    for (const sel of ['.sky', '.glass', '.btn', '.cb', '.glass-bar', '.aero-input']) {
-      expect(css, `${t} ${sel}`).toContain(`[data-theme="${t}"] ${sel}`);
-    }
-  }
+test('each era has its own device', () => {
+  expect(['vinyls', 'y2k', 'aero', 'xp', 'ipod'].map(t => devicesFor(t)[0])).toEqual(['turntable', 'tapedeck', 'cdplayer', 'pc', 'dock']);
+  expect(devicesFor('psp')).toEqual(['turntable']);
 });
 
 test('theme button switches the whole app, is announced, and is remembered', async () => {
@@ -28,11 +24,13 @@ test('theme button switches the whole app, is announced, and is remembered', asy
   await import('../../src/renderer/app.mjs');
   expect(await until(() => document.getElementById('library').classList.contains('on'))).toBe(true);
   const btn = document.getElementById('theme-btn');
-  expect(document.body.dataset.theme).toBe('aero');
-  expect(btn.textContent).toBe('Theme: Aero');
+  expect(document.body.dataset.theme).toBe('vinyls');
+  expect(btn.textContent).toBe('Theme: Vinyls');
   expect(btn.getAttribute('role')).toBe('button');
   btn.click();
-  expect(document.body.dataset.theme).toBe('psp');
-  expect(btn.textContent).toBe('Theme: PSP');
-  expect(localStorage.getItem('aero.theme')).toBe('psp');
+  expect(document.body.dataset.theme).toBe('y2k');
+  expect(btn.textContent).toBe('Theme: Y2K');
+  expect(localStorage.getItem('aero.theme')).toBe('y2k');
+  expect(document.getElementById('deck').classList.contains('dev-tapedeck')).toBe(true);
+  expect(document.getElementById('deck').querySelector('.slot')).toBeTruthy();
 }, 15000);

@@ -15,13 +15,6 @@ test('hours map to dawn, day, sunset, night', () => {
   expect(timeOfDay(4)).toBe('night');
 });
 
-test('CSS tints every time but day, night has twinkling stars, aero sky follows', () => {
-  const css = fs.readFileSync('src/renderer/styles/aero.css', 'utf8');
-  for (const t of ['dawn', 'sunset', 'night']) expect(css).toContain(`body[data-time="${t}"] #ambient`);
-  expect(css).toMatch(/body\[data-time="night"\] #ambient:before\{[^}]*animation:twinkle/);
-  expect(css).toMatch(/body\[data-time="night"\]\[data-theme="aero"\] \.sky\{/);
-});
-
 test('app sets the time of day on start', async () => {
   document.body.innerHTML = body;
   globalThis.requestAnimationFrame = cb => setTimeout(cb, 16);

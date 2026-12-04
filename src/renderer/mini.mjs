@@ -6,8 +6,8 @@ const PLAY = '&#9654;', PAUSE = '&#10074;&#10074;';
 const POLL_MS = 1500;
 
 function readLook() {
-  let theme = 'aero', dark = false;
-  try { theme = localStorage.getItem('aero.theme') || 'aero'; } catch {}
+  let theme = 'vinyls', dark = false;
+  try { theme = localStorage.getItem('aero.theme') || 'vinyls'; } catch {}
   try {
     const v = localStorage.getItem('aero.dark');
     dark = v === 'on' || (v !== 'off' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);

@@ -4,13 +4,16 @@ import { $, showScreen, bubbles, isErr, aeroMessage } from './ui.mjs';
 import { createSplash } from './splash.mjs';
 import { startLibrary, setHooks, stackApi, selectedTrack, state as libState } from './library.mjs';
 import { refreshLibraryBackground, refreshLibraryBackgroundSoon, wireBackgroundButton } from './bgController.mjs';
-import { activate, playDirect } from './playFlow.mjs';
+import { activate, playDirect, playSet } from './playFlow.mjs';
 import { createShelf } from './shelf.mjs';
 import { createListenLog } from './history.mjs';
 import { createStats } from './stats.mjs';
 import { initPlayer, startedPlaying, stopPolling, updatePlayButton } from './player.mjs';
 import { deck } from './deckController.mjs';
-import { nextStyle, STYLE_NAMES, wireDrop, devicesFor } from './deck.mjs';
+import { devicesFor } from './deck.mjs';
+import { eraOf, ERA } from './eras.mjs';
+import { startMotes } from './motes.mjs';
+import { createDig } from './digView.mjs';
 import { nextTheme, THEMES, THEME_NAMES } from './theme.mjs';
 import { sfx, playSound } from './sounds.mjs';
 import { startAmbient } from './ambient.mjs';
@@ -46,30 +49,18 @@ $('dark-btn').onclick = () => {
 };
 $('blur-btn').onclick = () => applyBlur(document.body.classList.contains('no-blur'));
 
-const savedDeck = () => { try { return localStorage.getItem('aero.deck'); } catch { return null; } };
-function applyDeckStyle(name) {
-  deck.setStyle(name);
-  $('deck-btn').textContent = `Player: ${STYLE_NAMES[deck.style]}`;
-  try { localStorage.setItem('aero.deck', deck.style); } catch {}
-}
-function applyThemeDevice(theme) {
-  const devices = devicesFor(theme);
-  if (devices.length === 1) {
-    deck.setStyle(devices[0]);
-    $('deck-btn').hidden = true;
-  } else {
-    $('deck-btn').hidden = false;
-    const s = savedDeck();
-    applyDeckStyle(devices.includes(s) ? s : devices[0]);
-  }
-}
-$('deck-btn').onclick = () => applyDeckStyle(nextStyle(deck.style));
-
+let dig = null;
 function applyTheme(name) {
   const t = THEMES.includes(name) ? name : THEMES[0];
   document.body.dataset.theme = t;
   $('theme-btn').textContent = `Theme: ${THEME_NAMES[t]}`;
-  applyThemeDevice(t);
+  const era = eraOf(t);
+  $('brand-era').textContent = THEME_NAMES[t];
+  $('source-k').textContent = era.shelf;
+  $('now-k').textContent = era.on;
+  if (Object.values(ERA).some(e => e.empty === $('np-title').textContent)) { $('np-title').textContent = era.empty; $('np-artist').textContent = era.hint; }
+  deck.setStyle(devicesFor(t)[0]);
+  dig?.refreshWords();
   stackApi()?.relayout();
   try { localStorage.setItem('aero.theme', t); } catch {}
 }
@@ -96,13 +87,18 @@ let onPlaying = () => {};
 onPlaying = (s, t) => startedPlaying(s, t);
 setHooks({
   onSelection: () => { refreshLibraryBackgroundSoon(); updatePlayButton(); shelf?.refresh(); },
-  onUserSelect: () => playSound('select'),
+  onPass: () => playSound('select'),
+  onDrop: i => activate(i, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost(), fromDrop: true }),
   onActivate: i => activate(i, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost() }),
 });
-wireDrop($('deck'), deck, i => {
-  stackApi().select(i);
-  activate(i, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost(), fromDrop: true });
+startMotes($('motes'), { visible: () => $('library').classList.contains('on') });
+dig = createDig({
+  shelf: () => stackApi(),
+  tracks: () => libState.tracks,
+  playSound,
+  onPlaySet: set => playSet(set, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost() }),
 });
+dig.refreshWords();
 wireBackgroundButton();
 
 let shelf = null;
@@ -152,16 +148,15 @@ document.addEventListener('keydown', e => {
   switch (e.key) {
     case 'f': case 'F': setFocus(!document.body.classList.contains('focus')); break;
     case ' ': if (onButton) return; e.preventDefault(); press('play-btn'); break;
-    case 'ArrowRight': e.preventDefault(); press('p-next'); break;
-    case 'ArrowLeft': e.preventDefault(); press('p-prev'); break;
-    case 'ArrowDown': case 'ArrowUp': {
-      if (!st) return;
+    case 'ArrowRight': case 'ArrowLeft': case 'ArrowDown': case 'ArrowUp': {
+      if (!st || st.locked) return;
       e.preventDefault();
-      const before = st.selected;
-      st.select(before + (e.key === 'ArrowDown' ? 1 : -1));
-      if (st.selected !== before) playSound('select');
+      st.select(st.selected + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1));
       break;
     }
+    case 'n': case 'N': press('p-next'); break;
+    case 'p': case 'P': press('p-prev'); break;
+    case 'g': case 'G': dig.dig(); break;
     case 'Enter': if (onButton || !st) return; e.preventDefault(); activate(st.selected, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost() }); break;
     case 't': case 'T': $('theme-btn').click(); break;
     case 'd': case 'D': $('dark-btn').click(); break;
@@ -177,20 +172,18 @@ $('keys-btn').onclick = () => showShortcuts();
 function showShortcuts() {
   aeroMessage({
     title: 'Keyboard shortcuts',
-    body: 'Space: play or pause · ← →: previous or next song · ↑ ↓: flip through songs · Enter: play the selected song · T: change theme · D: dark mode · S: what you listened to · M: mini player · F: focus mode · Esc: leave focus mode',
+    body: 'Hover the shelf or use ← → to flip through songs · Enter or click the one in front to play it, or drag it onto the player · Space: play or pause · N / P: next or previous song · G: dig · T: change era · D: dark mode · S: what you listened to · M: mini player · F: focus mode · Esc: close',
     actionLabel: 'Got it',
   });
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('focus')) setFocus(false); });
 
-const bar = document.querySelector('#library .taskbar');
-const showBar = () => document.body.classList.add('bar-peek');
-const hideBar = () => { if (!bar.contains(document.activeElement) && !bar.matches(':hover')) document.body.classList.remove('bar-peek'); };
-$('bar-zone').addEventListener('mouseenter', showBar);
-bar.addEventListener('mouseenter', showBar);
-bar.addEventListener('mouseleave', () => { if (!bar.contains(document.activeElement)) document.body.classList.remove('bar-peek'); });
-bar.addEventListener('focusout', () => setTimeout(hideBar, 0));
-function peekBar() { showBar(); setTimeout(hideBar, 2000); }
+// Buttons drawn as divs answer Enter and Space like real buttons.
+document.addEventListener('keydown', e => {
+  const b = e.target?.closest?.('#library .tool, #library .ctl');
+  if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); b.click(); }
+}, true);
+function peekBar() {}
 
 async function connectFlow() {
   showScreen('connect');

@@ -6,6 +6,7 @@ import { playSound } from './sounds.mjs';
 import { currentLine } from './lyrics.mjs';
 import { renderLyricsList, markLyrics } from './lyricsView.mjs';
 import { state, stackApi, selectedTrack } from './library.mjs';
+import { eraOf } from './eras.mjs';
 
 const aero = window.aero;
 const POLL_MS = 1500;
@@ -21,11 +22,12 @@ let inFlight = false;
 let seq = 0;
 let shuffle = true;
 let pendingSkip = null;
+let deckUri = null;
 const SKIP_GRACE_MS = 3500;
 const RESTART_AFTER_MS = 3000;
 
-const PLAY = '&#9654;';
-const PAUSE = '&#10074;&#10074;';
+const PLAY = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
+const PAUSE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 
 function selectedIsPlaying() {
   const sel = selectedTrack();
@@ -36,12 +38,15 @@ export function updatePlayButton() {
   const playingSelected = selectedIsPlaying() && sample?.isPlaying;
   $('play-btn').innerHTML = playingSelected ? PAUSE : PLAY;
   $('play-btn').title = playingSelected ? 'Pause' : selectedIsPlaying() ? 'Resume' : 'Play this song';
+  $('play-btn').setAttribute('aria-label', $('play-btn').title);
 }
 
 function render(st) {
   if (!st || !st.track) {
     $('now-label').textContent = 'Nothing playing';
-    deck.setArt(null); deck.hasDisc(false); deck.setPlaying(false); deck.setLcd('NO DISC');
+    const era = eraOf(document.body.dataset.theme);
+    $('np-title').textContent = era.empty; $('np-artist').textContent = era.hint;
+    deckUri = null; stackApi()?.markPlaying?.(null); deck.setTrack(null); deck.setPlaying(false); deck.setLcd('Retrofy');
     $('p-pos').textContent = '0:00'; $('p-dur').textContent = '0:00';
     setFill(0);
     sample = null;
@@ -49,7 +54,9 @@ function render(st) {
     return;
   }
   $('now-label').textContent = `Now playing · ${st.track.name} — ${st.track.artists}`;
-  deck.setArt(st.track.imageUrl); deck.hasDisc(true); deck.setPlaying(!!st.isPlaying);
+  $('np-title').textContent = st.track.name; $('np-artist').textContent = st.track.artists;
+  if (st.track.uri !== deckUri) { deckUri = st.track.uri; deck.setTrack(st.track); stackApi()?.markPlaying?.(deckUri); }
+  deck.setPlaying(!!st.isPlaying);
   deck.setLcd(`${st.isPlaying ? '▶' : '❚❚'} ${st.track.name} — ${st.track.artists}`);
   $('p-dur').textContent = formatTime(st.durationMs);
   updatePlayButton();
@@ -90,6 +97,7 @@ window.addEventListener('resize', () => { if (lastIdx !== null) markLyrics($('ly
 
 function setFill(frac) {
   $('p-prog-fill').style.clipPath = `inset(0 ${((1 - frac) * 100).toFixed(3)}% 0 0)`;
+  deck.setProgress(frac);
 }
 
 let lastPosText = '';

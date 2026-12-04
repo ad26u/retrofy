@@ -1,47 +1,34 @@
-import { $, aeroMessage, isErr } from './ui.mjs';
-import { playDisc } from './disc.mjs';
+import { aeroMessage, isErr } from './ui.mjs';
 import { state, stackApi } from './library.mjs';
 import { now } from './bgController.mjs';
-import { computeStackLayout } from './stack.mjs';
 import { deck } from './deckController.mjs';
 import { playSound } from './sounds.mjs';
-import { flyCover, deckTargetRect } from './flight.mjs';
 
 const aero = window.aero;
 const MIN_FLOW_MS = 1100;
 let busy = false;
-const STACK_DISC = ['xp', 'y2k']; // these slide a CD out of the case instead of flying the cover
 
-async function run({ source, picked, tracks, stackDisc, flyFrom = null, onPlaying, onAuthLost, retry }) {
+async function run({ source, picked, tracks, flyIndex = null, onPlaying, onAuthLost, retry }) {
   if (busy) return;
   busy = true;
   const track = picked?.isSourceCover ? null : picked;
-  const art = picked?.imageUrl || null;
-  deck.setArt(art); deck.hasDisc(true); deck.open();
-  if (flyFrom) {
-    // The flight IS the insert: the device holds its own entrance until the cover lands.
-    const el = $('deck');
+  const el = document.getElementById('deck');
+  deck.setTrack(picked || null);
+  deck.open();
+  let flight = Promise.resolve();
+  if (flyIndex != null && stackApi()?.flyToDevice) {
+    // The flight IS the insert: the device holds its own entrance until the media lands.
     el.classList.add('flying', 'flown');
-    const radius = document.body.dataset.theme === 'aero' ? flyFrom.width / 2 : 6;
-    const toRadius = deck.style === 'handheld' ? '50%' : deck.style === 'orb' ? 6 : 3;
-    flyCover(flyFrom, deckTargetRect(el, deck.style), art, { radius, toRadius, onLand: () => el.classList.remove('flying') })
-      .finally(() => el.classList.remove('flying'));
+    flight = stackApi().flyToDevice(flyIndex).finally(() => el.classList.remove('flying'));
   }
   playSound('load');
-  let disc = { slid: Promise.resolve(), stop: () => Promise.resolve() };
-  if (stackDisc) {
-    const top = computeStackLayout(state.tracks.length, stackApi().selected)[stackApi().selected].top + 10;
-    $('disc').querySelector('.face').style.backgroundImage = art ? `url("${art}")` : 'conic-gradient(from 0deg,#e8e8f0,#a8f0ff,#ffd6f5,#fff6b0,#b6ffcf,#e8e8f0)';
-    disc = playDisc($('disc'), { top });
-  }
   const started = Date.now();
   const r = await aero.player.play(source, track, tracks);
-  await disc.slid;
+  await flight;
   await new Promise(res => setTimeout(res, Math.max(0, MIN_FLOW_MS - (Date.now() - started))));
   try {
     deck.close();
     if (isErr(r)) {
-      await disc.stop();
       if (r.error === 'AUTH_LOST') { onAuthLost(); return; }
       if (r.error === 'NO_DEVICE') {
         aeroMessage({ title: "Spotify isn't open", body: 'Open Spotify on this computer, then try again.', actionLabel: 'Try again', onAction: retry, secondaryLabel: 'Cancel' });
@@ -51,10 +38,10 @@ async function run({ source, picked, tracks, stackDisc, flyFrom = null, onPlayin
       return;
     }
     playSound('insert');
+    deck.setPlaying(true);
     now.contextUri = source.uri;
     now.source = source;
     onPlaying(source, track || (picked ? { ...picked, name: source.name } : null));
-    disc.stop();
   } finally {
     busy = false;
   }
@@ -67,8 +54,7 @@ export function activate(index, opts) {
     source: state.source,
     picked: state.tracks[index],
     tracks: state.tracks.filter(t => !t.isSourceCover),
-    stackDisc: !fromDrop && STACK_DISC.includes(document.body.dataset.theme),
-    flyFrom: !fromDrop && !STACK_DISC.includes(document.body.dataset.theme) ? stackApi()?.selectedRect() : null,
+    flyIndex: fromDrop ? null : index,
     onPlaying, onAuthLost,
     retry: () => activate(index, opts),
   });
@@ -76,5 +62,14 @@ export function activate(index, opts) {
 
 export function playDirect(source, track, opts) {
   const { onPlaying, onAuthLost } = opts;
-  return run({ source, picked: track, tracks: [track], stackDisc: false, onPlaying, onAuthLost, retry: () => playDirect(source, track, opts) });
+  return run({ source, picked: track, tracks: [track], onPlaying, onAuthLost, retry: () => playDirect(source, track, opts) });
+}
+
+// A dug-up set: the first pick flies to the player, the rest follow in order.
+export function playSet(indexes, opts) {
+  const { onPlaying, onAuthLost } = opts;
+  const tracks = indexes.map(i => state.tracks[i]).filter(t => t && !t.isSourceCover);
+  if (!tracks.length) return;
+  const source = { kind: 'set', id: 'set', uri: null, name: 'Your dig', imageUrl: tracks[0].imageUrl, listable: false };
+  return run({ source, picked: tracks[0], tracks, flyIndex: indexes[0], onPlaying, onAuthLost, retry: () => playSet(indexes, opts) });
 }

@@ -1,54 +1,44 @@
-export const STYLES = ['discman', 'tray', 'boombox'];
-export const STYLE_NAMES = { discman: 'Discman', tray: 'Stereo', boombox: 'Boombox', handheld: 'Handheld', pc: 'Desktop PC', player: 'MP3 player', mdplayer: 'Disc player', orb: 'Glass orb' };
-const ALL = [...STYLES, 'handheld', 'pc', 'player', 'mdplayer', 'orb'];
-const THEME_DEVICES = { aero: ['orb'], y2k: ['discman'], psp: ['handheld'], xp: ['pc'], ipod: ['player'] };
+import { deviceHTML, mediaHTML, DEVICE_NAMES } from './eras.mjs';
+
+const THEME_DEVICES = { vinyls: ['turntable'], y2k: ['tapedeck'], aero: ['cdplayer'], xp: ['pc'], ipod: ['dock'] };
+export const STYLE_NAMES = DEVICE_NAMES;
 
 export function devicesFor(theme) {
-  return THEME_DEVICES[theme] || THEME_DEVICES.aero;
+  return THEME_DEVICES[theme] || THEME_DEVICES.vinyls;
 }
 
-export function nextStyle(name) {
-  const i = STYLES.indexOf(name);
-  return STYLES[(i + 1) % STYLES.length] || STYLES[0];
-}
+const THEME_OF = Object.fromEntries(Object.entries(THEME_DEVICES).map(([t, [d]]) => [d, t]));
 
-const PLAIN_DISC = 'conic-gradient(from 0deg,#e8e8f0,#a8f0ff,#ffd6f5,#fff6b0,#b6ffcf,#e8e8f0)';
-
+// One device per era. The device holds the media in its .slot and shows words on its .lcd.
 export function createDeck(el) {
-  let style = STYLES[0];
-  const faces = () => el.querySelectorAll('.face');
+  let style = null;
+  let track = null;
+  const slot = () => el.querySelector('.slot');
+  const fill = () => {
+    const s = slot();
+    if (!s) return;
+    s.innerHTML = track ? mediaHTML(THEME_OF[style], track, 'device') : '';
+  };
   const api = {
     get style() { return style; },
     setStyle(name) {
-      style = ALL.includes(name) ? name : STYLES[0];
-      ALL.forEach(s => el.classList.toggle(s, s === style));
+      const next = THEME_OF[name] ? name : 'turntable';
+      if (next === style) return;
+      style = next;
+      el.className = `deck dev-${style}`;
+      el.innerHTML = deviceHTML(style);
+      el.setAttribute('aria-label', `${DEVICE_NAMES[style]} · drop a song here to play it`);
+      fill();
     },
-    setArt(url) {
-      faces().forEach(f => { f.style.backgroundImage = url ? `url("${url}")` : PLAIN_DISC; });
-      el.querySelectorAll('.screen-art').forEach(f => { f.style.backgroundImage = url ? `url("${url}")` : ''; });
-    },
-    setLcd(text) { const l = el.querySelector('.lcd'); if (l) l.textContent = text || ''; },
+    setTrack(t) { track = t || null; fill(); el.classList.toggle('has-disc', !!track); },
+    setArt(url) { if (track && track.imageUrl !== url) { track = { ...track, imageUrl: url }; fill(); } },
+    setLcd(text) { el.querySelectorAll('.lcd').forEach(l => { l.textContent = text || ''; }); },
+    setProgress(frac) { const b = el.querySelector('.pbar'); if (b) b.style.width = `${Math.max(0, Math.min(1, frac)) * 100}%`; },
     open() { el.classList.add('open'); el.classList.remove('playing'); },
-    close() { el.classList.remove('open', 'drop-ready', 'flying', 'flown'); },
-    setPlaying(on) { el.classList.toggle('playing', !!on); },
+    close() { el.classList.remove('open', 'hot', 'flying', 'flown'); },
+    setPlaying(on) { el.classList.toggle('playing', !!on && !el.classList.contains('open')); },
     hasDisc(on) { el.classList.toggle('has-disc', !!on); },
+    slotRect() { const s = slot(); return s ? s.getBoundingClientRect() : el.getBoundingClientRect(); },
   };
   return api;
-}
-
-export function wireDrop(el, deck, onDropIndex) {
-  el.addEventListener('dragover', e => {
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-    el.classList.add('drop-ready');
-    deck.open();
-  });
-  el.addEventListener('dragleave', () => { el.classList.remove('drop-ready'); deck.close(); });
-  el.addEventListener('drop', e => {
-    e.preventDefault();
-    el.classList.remove('drop-ready');
-    const i = Number(e.dataTransfer?.getData('text/aero-index'));
-    if (Number.isInteger(i) && i >= 0) onDropIndex(i);
-    else deck.close();
-  });
 }

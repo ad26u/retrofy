@@ -4,11 +4,13 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: file: data:; media-src file:; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <title>Retrofy</title>
-<link rel="stylesheet" href="styles/aero.css">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="styles/app.css">
+<link rel="stylesheet" href="styles/eras.css">
 </head>
-<body data-theme="aero">
+<body data-theme="vinyls">
 <div id="sky" class="sky"></div>
-<div id="bg-host" class="bg-host"></div>
+<div id="bg-host" class="bg-host" hidden></div>
 <div id="ambient" aria-hidden="true"></div>
 <div id="bubbles" class="bubble-layer"></div>
 
@@ -41,64 +43,61 @@
 </section>
 
 <section id="library" class="screen">
-  <div id="bar-zone" aria-hidden="true"></div>
-  <div class="taskbar glass-bar">
-    <b>Retrofy</b>
-    <select id="source-select" class="aero-select"></select>
-    <input id="search-input" class="aero-input search" placeholder="Search songs" spellcheck="false">
-    <div class="btn small-btn" id="keys-btn" role="button" tabindex="0" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">⌨</div>
-    <div class="btn small-btn" id="focus-btn" role="button" tabindex="0" title="Focus mode (F)">Focus</div>
-    <div class="btn small-btn" id="mini-btn" role="button" tabindex="0" title="Mini player (M)">Mini</div>
-    <div class="btn small-btn" id="stats-btn" role="button" tabindex="0" title="What you listened to (S)">Listened</div>
-    <div class="btn small-btn" id="dark-btn" role="button" tabindex="0" aria-pressed="false" title="Dark mode (D)">☀ Light</div>
-    <div class="btn small-btn" id="theme-btn" role="button" tabindex="0" title="Change the app theme">Theme: Aero</div>
-    <div class="btn small-btn" id="deck-btn" title="Change the CD player style">Player: Discman</div>
-    <div class="btn small-btn" id="lyrics-btn" role="button" tabindex="0" title="Show or hide lyrics">Lyrics: On</div>
-    <div class="btn small-btn" id="sound-btn" role="button" tabindex="0" title="Turn device sounds on or off">Sound: On</div>
-    <div class="btn small-btn" id="blur-btn" title="Blur the background cover">Blur: On</div>
-    <div class="btn small-btn" id="bg-btn">＋ Background</div>
-  </div>
-  <div class="stack" id="stack"><div class="disc" id="disc"><div class="face"></div></div></div>
-  <div class="deck discman" id="deck" role="button" tabindex="0" title="Click for focus mode · drop a song here to play it">
-    <div class="spk l"></div><div class="spk r"></div>
-    <div class="mwin"><div class="mwin-title">Now Playing</div><div class="screen-art"></div><div class="viz"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-    <div class="body">
-      <div class="well"><div class="slot"><div class="face"></div></div></div>
-      <div class="tray"><div class="slot"><div class="face"></div></div></div>
-      <div class="lid"><div class="lid-window"></div></div>
-      <div class="lcd" id="deck-lcd">NO DISC</div>
-      <div class="led"></div>
-      <div class="screen-art"></div>
-      <div class="water"></div>
-      <div class="dpad"></div>
-      <div class="fbtns"><i></i><i></i><i></i><i></i></div>
-      <div class="wheel"><b></b><span class="w-menu">≡</span><span class="w-prev">⏮</span><span class="w-next">⏭</span><span class="w-play">⏯</span></div>
-      <div class="cart"><div class="slot"><div class="face"></div></div></div>
+  <div class="shaft" aria-hidden="true"></div>
+  <canvas id="motes" aria-hidden="true"></canvas>
+  <header class="top taskbar">
+    <div class="brand">Retrofy<small id="brand-era">Vinyls</small></div>
+    <span class="sp"></span>
+    <label class="pill"><span class="pill-k" id="source-k">Crate</span><select id="source-select" aria-label="Which songs to put on the shelf"></select></label>
+    <label class="pill"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search-input" placeholder="Search songs" spellcheck="false" aria-label="Search songs"></label>
+    <div class="tools">
+      <div class="tool" id="theme-btn" role="button" tabindex="0" title="Change the era (T)">Theme: Vinyls</div>
+      <div class="tool" id="dark-btn" role="button" tabindex="0" aria-pressed="false" title="Dark mode (D)">☀ Light</div>
+      <div class="tool" id="stats-btn" role="button" tabindex="0" title="What you listened to (S)">Listened</div>
+      <div class="tool" id="lyrics-btn" role="button" tabindex="0" title="Show or hide lyrics">Lyrics: On</div>
+      <div class="tool" id="sound-btn" role="button" tabindex="0" title="Turn the sounds on or off">Sound: On</div>
+      <div class="tool" id="mini-btn" role="button" tabindex="0" title="Mini player (M)">Mini</div>
+      <div class="tool" id="focus-btn" role="button" tabindex="0" title="Focus mode (F)">Focus</div>
+      <div class="tool" id="keys-btn" role="button" tabindex="0" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">⌨</div>
+      <div class="tool" id="blur-btn" hidden>Blur: On</div><div class="tool" id="bg-btn" hidden>＋ Background</div>
     </div>
-  </div>
-  <div class="panel glass" id="lib-panel">
-    <div class="star" id="star-btn" role="button" tabindex="0" aria-pressed="false" title="Add to your shelf">☆</div>
-    <div class="small dim" id="now-label">Nothing playing</div>
-    <h2 id="sel-title">—</h2>
-    <p id="sel-artist">—</p>
-    <div class="prog" id="p-prog"><i id="p-prog-fill"></i></div>
-    <div class="times small dim"><span id="p-pos">0:00</span><span id="p-dur">0:00</span></div>
-    <div class="ctrls">
-      <div class="cb" id="p-prev" title="Previous">&#9198;</div>
-      <div class="cb big" id="play-btn" title="Play">&#9654;</div>
-      <div class="cb" id="p-next" title="Next">&#9197;</div>
-    </div>
-  </div>
-  <div class="empty glass" id="lib-empty" hidden></div>
+  </header>
+  <section class="scene backl" aria-hidden="true"><div class="rig" id="rig0"><div class="slab back"></div><div class="slab floor"></div></div></section>
+  <section class="scene" id="scene" aria-label="Your songs on the shelf. Hover to flip, click the one in front to play, or drag it onto the player."><div class="rig" id="rig"><div id="recs"></div></div></section>
+  <section class="scene front" aria-hidden="true"><div class="rig" id="rig2"><div class="slab lip"><u class="l"></u><u class="r"></u><i class="br l"></i><i class="br r"></i><b>RETROFY</b></div></div></section>
   <div id="lyrics" aria-live="polite" data-state="loading">
     <div class="lyr-head">Lyrics</div>
     <div id="lyr-list"></div>
     <div id="lyr-msg"></div>
     <div id="lyr-note" class="lyr-note"></div>
   </div>
-  <div class="shelf glass" id="shelf" aria-label="Your shelf" hidden></div>
-  <div class="focus-hint small" aria-hidden="true">Click the player or press Esc to exit</div>
-  <div class="hint small">Scroll or click to pick · click again or Play to start</div>
+  <div class="shelf" id="shelf" aria-label="Your favourites" hidden></div>
+  <footer class="dock">
+    <div class="card now"><div class="star" id="star-btn" role="button" tabindex="0" aria-pressed="false" title="Add to your favourites">☆</div><div class="k" id="now-k">In the crate</div><h2 id="sel-title">—</h2><p id="sel-artist">—</p></div>
+    <div class="card dig">
+      <div class="step"><button id="dig-minus" aria-label="Pull fewer">−</button><output id="dig-count">3 records</output><button id="dig-plus" aria-label="Pull more">+</button></div>
+      <button class="digbtn" id="dig-btn" title="Pull a few random songs off the shelf"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Dig</button>
+    </div>
+    <span class="sp"></span>
+    <div class="player">
+      <div class="card ctls" id="lib-panel">
+        <h3 id="np-title">Nothing on the deck</h3><p id="np-artist">Pick a record from the crate</p>
+        <div class="small dim" id="now-label" hidden>Nothing playing</div>
+        <div class="bar prog" id="p-prog"><i id="p-prog-fill"></i></div>
+        <div class="times"><span id="p-pos">0:00</span><span id="p-dur">0:00</span></div>
+        <div class="row ctrls">
+          <div class="ctl cb" id="p-prev" role="button" tabindex="0" title="Previous" aria-label="Previous"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5 9 12l11 7z"/></svg></div>
+          <div class="ctl cb big" id="play-btn" role="button" tabindex="0" title="Play" aria-label="Play"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></div>
+          <div class="ctl cb" id="p-next" role="button" tabindex="0" title="Next" aria-label="Next"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg></div>
+        </div>
+      </div>
+      <div class="deck" id="deck" role="button" tabindex="0" title="Drop a song here to play it · click for focus mode"></div>
+    </div>
+  </footer>
+  <div class="set" id="dig-set" hidden></div>
+  <div class="setbar" id="dig-bar" hidden><button id="dig-again">Dig again</button><button class="go" id="dig-play">Play the set</button></div>
+  <div class="empty card" id="lib-empty" hidden></div>
+  <div class="focus-hint small" aria-hidden="true">Click the player or press Esc to leave focus mode</div>
 </section>
 
 
