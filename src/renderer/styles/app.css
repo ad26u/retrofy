@@ -108,31 +108,40 @@ body.dark .overlay{background:rgba(0,0,0,.5)}
 .shelf-item .rm{position:absolute;right:-5px;top:-5px;width:16px;height:16px;border-radius:50%;background:#c62828;color:#fff;font:bold 11px/16px sans-serif;text-align:center;opacity:0;transition:opacity .15s}
 .shelf-item:hover .rm,.shelf-item:focus-within .rm{opacity:1}
 
-/* Lyrics: like subtitles in the light above the shelf */
-#lyrics{position:fixed;left:50%;top:66px;width:min(680px,60vw);height:118px;transform:translateX(-50%);z-index:5;pointer-events:none;overflow:hidden;text-align:center;color:var(--ink);
-  text-shadow:0 1px 10px color-mix(in srgb,var(--wall1,#fff) 80%,transparent);-webkit-mask:linear-gradient(180deg,transparent 0,#000 25%,#000 75%,transparent 100%);mask:linear-gradient(180deg,transparent 0,#000 25%,#000 75%,transparent 100%)}
+/* Lyrics: small, under the shelf, out of the way */
+#lyrics{position:fixed;left:50%;bottom:215px;width:min(520px,40vw);height:80px;transform:translateX(-50%);z-index:5;pointer-events:none;overflow:hidden;text-align:center;color:var(--ink);
+  -webkit-mask:linear-gradient(180deg,transparent 0,#000 30%,#000 70%,transparent 100%);mask:linear-gradient(180deg,transparent 0,#000 30%,#000 70%,transparent 100%)}
 #lyrics .lyr-head{display:none}
 #lyr-list{position:absolute;left:0;right:0;top:0;transition:transform .7s cubic-bezier(.22,.8,.24,1);will-change:transform}
-#lyr-list .ln{padding:4px 10px;font-size:16px;line-height:1.35;opacity:.25;transform:scale(.94);transition:opacity .6s,transform .6s cubic-bezier(.22,.8,.24,1)}
-#lyr-list .ln.d2{opacity:.35}
-#lyr-list .ln.d1{opacity:.55;transform:scale(.97)}
-#lyr-list .ln.cur{opacity:1;transform:scale(1.08);font-family:var(--dfont);font-weight:var(--dweight)}
-#lyr-msg{position:absolute;left:0;right:0;top:40%;font-size:16px;opacity:0;transition:opacity .6s}
-#lyrics[data-state="instrumental"] #lyr-msg,#lyrics[data-state="none"] #lyr-msg{opacity:.8}
-#lyrics[data-state="none"] #lyr-msg{animation:lyrfade 5s forwards}
-@keyframes lyrfade{0%,70%{opacity:.8}100%{opacity:0}}
-#lyrics .lyr-note{position:absolute;left:0;right:0;bottom:2px;font-size:11px;opacity:.5}
+#lyr-list .ln{padding:2px 10px;font-size:13px;line-height:1.35;opacity:.25;transform:scale(.96);transition:opacity .6s,transform .6s cubic-bezier(.22,.8,.24,1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lyr-list .ln.d2{opacity:.3}
+#lyr-list .ln.d1{opacity:.5}
+#lyr-list .ln.cur{opacity:.95;transform:none;font-size:15px;font-weight:600}
+#lyr-msg{position:absolute;left:0;right:0;top:36%;font-size:13px;opacity:0;transition:opacity .6s}
+#lyrics[data-state="instrumental"] #lyr-msg,#lyrics[data-state="none"] #lyr-msg{opacity:.7}
+#lyrics[data-state="none"] #lyr-msg{animation:lyrfade 4s forwards}
+@keyframes lyrfade{0%,70%{opacity:.7}100%{opacity:0}}
+#lyrics .lyr-note{display:none}
 #library.dim #lyrics{opacity:0}
+@media (max-width:1100px){#lyrics{display:none}}
 
-/* Focus mode: the shelf steps back, the player and the words come forward */
-.focus-hint{position:fixed;left:0;right:0;bottom:6px;text-align:center;opacity:0;pointer-events:none;transition:opacity .6s;color:var(--soft);z-index:21}
+/* Focus: you picked the song for the evening. The shelf fades away, you sit next to the player,
+   and the words run beside it on the right. */
+.focus-hint{position:fixed;left:0;right:0;bottom:10px;text-align:center;opacity:0;pointer-events:none;transition:opacity .6s;color:var(--soft);z-index:21}
 body.focus .focus-hint{animation:fadeHint 4s forwards}
 @keyframes fadeHint{0%,60%{opacity:.8}100%{opacity:0}}
-body.focus #library .scene{filter:blur(8px) brightness(.55);pointer-events:none}
-body.focus #library .top,body.focus #library .now,body.focus #library .dig,body.focus #library .shelf{opacity:0;pointer-events:none}
-body.focus #lyrics{top:14vh;height:52vh;width:min(820px,80vw)}
-body.focus #lyr-list .ln{font-size:24px}
-#library .top,#library .now,#library .dig,#library .scene,#lyrics{transition:opacity .5s,filter .5s,top .5s,height .5s}
+#library .scene,#library .top,#library .now,#library .dig,#library .shelf{transition:opacity .6s,filter .6s}
+body.focus #library .scene,body.focus #library .top,body.focus #library .now,body.focus #library .dig,body.focus #library .shelf{opacity:0;pointer-events:none}
+body.focus #library .player{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);flex-direction:column-reverse;align-items:center;gap:34px;z-index:12}
+body.focus #library:has(#lyrics:not([hidden])) .player{left:27%}
+body.focus #library .deck{zoom:1.45}
+body.focus #lyrics{left:auto;right:5vw;top:14vh;bottom:14vh;height:auto;width:42vw;transform:none;text-align:left;
+  -webkit-mask:linear-gradient(180deg,transparent 0,#000 20%,#000 80%,transparent 100%);mask:linear-gradient(180deg,transparent 0,#000 20%,#000 80%,transparent 100%)}
+body.focus #lyr-list .ln{font-size:22px;padding:6px 0;white-space:normal;transform-origin:0 50%}
+body.focus #lyr-list .ln.cur{font-size:28px;font-family:var(--dfont);font-weight:var(--dweight)}
+body.focus #lyrics .lyr-note{display:block;position:absolute;left:0;bottom:4px;font-size:11px;opacity:.5}
+#library .deck{view-transition-name:deck}#library .ctls{view-transition-name:ctls}#lyrics{view-transition-name:lyrics}
+::view-transition-group(deck),::view-transition-group(ctls),::view-transition-group(lyrics){animation-duration:.6s;animation-timing-function:cubic-bezier(.3,.8,.2,1)}
 
 /* What you listened to */
 #stats-wrap{z-index:30}

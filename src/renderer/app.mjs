@@ -104,7 +104,9 @@ wireBackgroundButton();
 let shelf = null;
 
 function setFocus(on) {
-  document.body.classList.toggle('focus', on);
+  // The player glides to the middle of the room (and back) instead of jumping.
+  if (document.startViewTransition) document.startViewTransition(() => document.body.classList.toggle('focus', on));
+  else document.body.classList.toggle('focus', on);
   $('focus-btn').setAttribute('aria-pressed', String(on));
   try {
     if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch?.(() => {});

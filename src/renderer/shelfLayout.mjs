@@ -24,12 +24,6 @@ export function shelfPose(d, f) {
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-// The mouse x maps straight onto the shelf: far left is the first song, far right the last.
-export function scrubIndex(x, left, span, count) {
-  if (count <= 1 || span <= 0) return 0;
-  return clamp((x - left) / span * (count - 1), 0, count - 1);
-}
-
 export function wheelTarget(current, dir, count) {
   return clamp(Math.round(current) + dir, 0, Math.max(0, count - 1));
 }

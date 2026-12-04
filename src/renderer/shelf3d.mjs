@@ -1,10 +1,9 @@
-import { shelfPose, scrubIndex, wheelTarget, SHELF_FEEL } from './shelfLayout.mjs';
+import { shelfPose, wheelTarget, SHELF_FEEL } from './shelfLayout.mjs';
 import { itemHTML, mediaHTML } from './eras.mjs';
 
 // The shelf: your songs as records, tapes, CDs or covers on a real 3D shelf.
 // Hover to flip through, click the one in front to play, or drag it onto the player.
 const WINDOW = 36;          // items kept in the page on each side of the focus
-const SCRUB = 30;           // how many items one sweep of the mouse covers
 const NOTCH = 50, TRACKPAD_STEP = 60, IDLE_RESET_MS = 220;
 const K = (2 * Math.PI / 0.75) ** 2, C = 2 * 0.95 * Math.sqrt(K); // calm, weighty spring
 
@@ -23,7 +22,7 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
   const els = new Map();
   const S = { f: { x: 0, v: 0 }, tx: { x: 0, v: 0 }, ty: { x: 0, v: 0 } };
   let target = 0, mx = 0.5, my = 0.5, over = false, locked = false, dragI = -1, scale = 1;
-  let cur = -1, raf = null, last = 0, scrubStart = 0;
+  let cur = -1, raf = null, last = 0;
 
   const feel = () => SHELF_FEEL[theme] || SHELF_FEEL.vinyls;
   const count = () => items.length;
@@ -100,30 +99,18 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
     const l = lip.getBoundingClientRect(), hgt = 270 * scale;
     return { left: Math.max(0, l.left), right: Math.min(window.innerWidth, l.right), top: l.top - hgt, bottom: l.bottom };
   }
-  function span() { const s = Math.min(window.innerWidth * 0.86, 1250); return { s, left: (window.innerWidth - s) / 2 }; }
 
+  // The mouse only tilts the shelf a little, for depth. Flipping is the wheel, the arrows or a click.
   host.addEventListener('pointermove', e => {
     if (press) return;
     const z = zone();
     const inside = e.clientX >= z.left && e.clientX <= z.right && e.clientY >= z.top && e.clientY <= z.bottom;
-    if (!inside) { if (over) { over = false; mx = 0.5; my = 0.5; setTarget(Math.round(target)); } return; }
-    const { s, left } = span();
-    const w = Math.min(SCRUB, count() - 1);
-    if (!over) scrubStart = clamp(S.f.x - clamp((e.clientX - left) / s, 0, 1) * w, 0, Math.max(0, count() - 1 - w));
+    if (!inside) { if (over) { over = false; mx = 0.5; my = 0.5; wake(); } return; }
     over = true;
     mx = e.clientX / window.innerWidth; my = (e.clientY - z.top) / Math.max(1, z.bottom - z.top);
     wake();
-    if (locked) return;
-    // Resting on the record in front holds it there, so you can click it or pick it up.
-    const onRec = e.target?.closest?.('.rec');
-    if (onRec && Math.abs(+onRec.dataset.i - S.f.x) < 0.5) {
-      if (target !== Math.round(target)) setTarget(Math.round(target));
-      scrubStart = clamp(Math.round(target) - clamp((e.clientX - left) / s, 0, 1) * w, 0, Math.max(0, count() - 1 - w));
-      return;
-    }
-    setTarget(scrubStart + scrubIndex(e.clientX, left, s, w + 1), { user: true });
   });
-  host.addEventListener('pointerleave', () => { over = false; mx = 0.5; my = 0.5; setTarget(Math.round(target)); });
+  host.addEventListener('pointerleave', () => { over = false; mx = 0.5; my = 0.5; wake(); });
 
   let acc = 0, lastWheel = 0;
   scene.addEventListener('wheel', e => {

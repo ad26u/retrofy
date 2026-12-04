@@ -22,13 +22,15 @@ test('lyricView covers every state, with ♪ for gaps and long intros', () => {
   expect(lyricView({ kind: 'plain', lines: L }, 9500)).toMatchObject({ state: 'plain', cur: 'Two', note: 'Not synced' });
 });
 
-test('smooth list: all lines rendered, current one marked, list glides; sits like subtitles above the shelf; bigger in focus', () => {
+test('lyrics are small and sit under the shelf; in focus they run big on the right', () => {
   const css = fs.readFileSync('src/renderer/styles/app.css', 'utf8');
   expect(css).toMatch(/#lyr-list\{[^}]*transition:transform [.\d]+s cubic-bezier/);
-  expect(css).toMatch(/#lyr-list \.ln\{[^}]*transition:[^}]*opacity/);
   const box = css.match(/\n#lyrics\{[^}]*\}/)[0];
-  for (const p of ['left:', 'top:', 'height:', 'mask']) expect(box).toContain(p);
-  expect(css).toMatch(/body\.focus #lyrics\{[^}]*height:/);
+  expect(box).toMatch(/bottom:\d+px/);
+  expect(box).not.toMatch(/top:/);
+  expect(Number(box.match(/height:(\d+)px/)[1])).toBeLessThanOrEqual(90);
+  expect(Number(css.match(/#lyr-list \.ln\.cur\{[^}]*font-size:(\d+)px/)[1])).toBeLessThanOrEqual(16);
+  expect(css).toMatch(/body\.focus #lyrics\{[^}]*right:5vw/);
 });
 
 test('lyrics take the era\'s own ink and title font', () => {

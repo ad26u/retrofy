@@ -19,7 +19,7 @@
   <img src="docs/screens/vinyls.jpg" alt="Retrofy in the Vinyls room" width="880">
 </p>
 
-Retrofy is a desktop app for macOS and Windows. Your Spotify songs stand on a real 3D shelf, as records, tapes, CDs or album covers. Move the mouse over the shelf to flip through them, then click the one in front, or pick it up and drop it onto the player yourself. The official Spotify app plays the song; Retrofy is the remote control and the show.
+Retrofy is a desktop app for macOS and Windows. Your Spotify songs stand on a real 3D shelf, as records, tapes, CDs or album covers. Scroll or use the arrow keys to flip through them, click any one to bring it forward, then click it again or pick it up and drop it onto the player yourself. The official Spotify app plays the song; Retrofy is the remote control and the show.
 
 ## Five rooms, five shelves, five players
 
@@ -42,11 +42,11 @@ Every room also has a **night** look. Press **D**, or let it follow your compute
 
 ## Features
 
-- **A shelf you touch.** It tilts with your mouse, the one in front comes forward and opens, and a soft flick sounds as each one passes.
+- **A shelf you touch.** It leans a little with your mouse, the one in front comes forward and opens, and a soft flick sounds as each one passes.
 - **Pick it up yourself.** Drag the record, tape or CD onto the player, or click it and watch it fly there.
 - **Dig** (**G**): pull 1 to 5 random songs, swap any of them, and play them as a set.
 - **Smooth, spring-based motion**, soft light from the window and dust, sparkles or bubbles floating in it.
-- **Synced lyrics** from [LRCLIB](https://lrclib.net), shown like subtitles above the shelf. Click the player for **focus mode**.
+- **Synced lyrics** from [LRCLIB](https://lrclib.net), small under the shelf. Click the player for **focus mode**: the shelf fades away and you sit with the player, the words beside it.
 - **Mini player.** A small always-on-top window that floats over everything (**M**).
 - **What you listened to.** Minutes, plays, top songs and artists, from Retrofy's own history or straight from Spotify (**S**).
 - **Favourites**, era **sounds**, and **keyboard shortcuts** for everything (**?**).

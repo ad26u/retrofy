@@ -235,14 +235,14 @@ body[data-theme="y2k"] #library .keys span{width:40px;height:16px;border-radius:
 body[data-theme="y2k"] #library .playing .keys span.pk{transform:translateY(4px);box-shadow:0 1px 0 #7d8096}
 body[data-theme="y2k"] #library .door{position:absolute;left:22px;top:24px;width:214px;height:146px;border-radius:12px;background:linear-gradient(160deg,#2b2440,#130f22);box-shadow:inset 0 2px 8px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.7)}
 body[data-theme="y2k"] #library .door::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(120deg,transparent 25%,rgba(255,255,255,.18) 40%,transparent 55%)}
-body[data-theme="y2k"] #library .cassette{position:absolute;left:14px;top:20px;width:186px;height:106px;border-radius:8px;opacity:0;transition:opacity .25s;
+body[data-theme="y2k"] #library .cassette:not(.v){position:absolute;left:14px;top:20px;width:186px;height:106px;border-radius:8px;opacity:0;transition:opacity .25s;
   background:linear-gradient(180deg,var(--shell,#4b3d7a),color-mix(in oklab,var(--shell,#4b3d7a),#000 25%));box-shadow:inset 0 0 0 2px rgba(255,255,255,.2)}
-body[data-theme="y2k"] #library .cassette .lab{position:absolute;left:10px;right:10px;top:8px;height:30px;border-radius:3px;background:#f6f1e3;font:600 16px/30px Caveat,cursive;color:#2b2bb0;text-align:center;white-space:nowrap;overflow:hidden;padding:0 6px}
-body[data-theme="y2k"] #library .cassette .win{position:absolute;left:44px;right:44px;top:48px;height:40px;border-radius:20px;background:rgba(20,16,30,.85)}
-body[data-theme="y2k"] #library .cassette .reel{top:9px;width:22px;height:22px}
-body[data-theme="y2k"] #library .cassette .reel.a{left:18px;margin:0}
-body[data-theme="y2k"] #library .cassette .reel.b{right:18px;left:auto;margin:0;bottom:auto}
-body[data-theme="y2k"] #library .playing .cassette .reel{animation:y2k-rot 1.4s linear infinite}
+body[data-theme="y2k"] #library .cassette:not(.v) .lab{position:absolute;left:10px;right:10px;top:8px;height:30px;border-radius:3px;background:#f6f1e3;font:600 16px/30px Caveat,cursive;color:#2b2bb0;text-align:center;white-space:nowrap;overflow:hidden;padding:0 6px}
+body[data-theme="y2k"] #library .cassette:not(.v) .win{position:absolute;left:44px;right:44px;top:48px;height:40px;border-radius:20px;background:rgba(20,16,30,.85)}
+body[data-theme="y2k"] #library .cassette:not(.v) .reel{top:9px;width:22px;height:22px}
+body[data-theme="y2k"] #library .cassette:not(.v) .reel.a{left:18px;margin:0}
+body[data-theme="y2k"] #library .cassette:not(.v) .reel.b{right:18px;left:auto;margin:0;bottom:auto}
+body[data-theme="y2k"] #library .playing .cassette:not(.v) .reel{animation:y2k-rot 1.4s linear infinite}
 @keyframes y2k-rot{to{transform:rotate(360deg)}}
 body[data-theme="y2k"] #library .meter{position:absolute;right:22px;top:30px;width:70px;height:56px;border-radius:8px;background:#0e1422;box-shadow:inset 0 2px 6px rgba(0,0,0,.6);display:flex;align-items:flex-end;gap:3px;padding:8px}
 body[data-theme="y2k"] #library .meter i{flex:1;height:10%;background:linear-gradient(0deg,#4fe3ff,#b86bff);border-radius:2px;transition:height .12s}
@@ -662,3 +662,28 @@ body[data-theme="xp"] #library .slot .cdr b,body[data-theme="xp"] #library .ghos
 body[data-theme="ipod"] #library .sq{background:var(--art) center/cover,#222;border-radius:3px}
 body[data-theme="ipod"] #library .ghost .sq{box-shadow:0 18px 34px rgba(0,0,0,.35)}
 body.dark[data-theme="ipod"] #library .dock2,body.dark[data-theme="ipod"] #library .pod{filter:brightness(.82)}
+
+/* ===== After the first try: fixes from using it ===== */
+/* Long names stay inside their spine, label or disc */
+body[data-theme] #library .sd.l span{overflow:hidden;text-overflow:ellipsis;display:block}
+body[data-theme="y2k"] #library .sd.l span{max-width:222px}
+body[data-theme="aero"] #library .sd.l span,body[data-theme="ipod"] #library .sd.l span{max-width:200px}
+body[data-theme="y2k"] #library .cassette.v .lab b{max-width:178px;overflow:hidden;text-overflow:ellipsis}
+body[data-theme="y2k"] #library .cassette:not(.v) .lab{text-overflow:ellipsis}
+body[data-theme="aero"] #library .media .cd b{max-width:64%;overflow:hidden;text-overflow:ellipsis}
+body[data-theme] #library .lcd{text-overflow:ellipsis}
+
+/* The Vinyls crate sits at the same height as the other shelves */
+body[data-theme="vinyls"] #library .scene{top:130px}
+
+/* Roomier controls */
+body[data-theme] #library .ctls{width:310px;padding:18px 20px 16px}
+body[data-theme] #library .ctls h3{font-size:21px}
+body[data-theme] #library .ctls p{font-size:14px;margin:3px 0 12px}
+body[data-theme] #library .ctls .bar{height:5px;border-radius:3px}
+body[data-theme] #library .ctls .times{font-size:12px;margin-top:6px}
+body[data-theme] #library .ctls .row{gap:22px;margin-top:12px}
+body[data-theme] #library .ctl{width:52px;height:52px}
+body[data-theme] #library .ctl.big{width:66px;height:66px}
+body[data-theme] #library .ctl svg{width:18px;height:18px}
+body[data-theme] #library .ctl.big svg{width:24px;height:24px}

@@ -1,4 +1,4 @@
-import { shelfPose, scrubIndex, SHELF_FEEL, wheelTarget } from '../../src/renderer/shelfLayout.mjs';
+import { shelfPose, SHELF_FEEL, wheelTarget } from '../../src/renderer/shelfLayout.mjs';
 import { pickSet, swapPick } from '../../src/renderer/dig.mjs';
 
 const feel = { g1: 150, g: 34, ry: 72, z: -130, lift: 58 };
@@ -27,14 +27,6 @@ test('half way between items blends smoothly', () => {
 
 test('every era has its own shelf feel', () => {
   for (const t of ['vinyls', 'y2k', 'aero', 'xp', 'ipod']) expect(SHELF_FEEL[t].g1).toBeGreaterThan(0);
-});
-
-test('mouse position maps straight onto the shelf and stays inside it', () => {
-  expect(scrubIndex(100, 100, 1000, 11)).toBe(0);
-  expect(scrubIndex(600, 100, 1000, 11)).toBe(5);
-  expect(scrubIndex(5000, 100, 1000, 11)).toBe(10);
-  expect(scrubIndex(-50, 100, 1000, 11)).toBe(0);
-  expect(scrubIndex(300, 100, 1000, 1)).toBe(0);
 });
 
 test('a wheel notch moves exactly one item', () => {

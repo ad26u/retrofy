@@ -29,15 +29,12 @@ const RESTART_AFTER_MS = 3000;
 const PLAY = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
 const PAUSE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 
-function selectedIsPlaying() {
-  const sel = selectedTrack();
-  return !!(sel && now.track && sel.uri && sel.uri === now.track.uri);
-}
-
+// The buttons always control what is playing; looking at another song on the shelf does not take them over.
+const hasPlayback = () => !!(sample && now.track);
 export function updatePlayButton() {
-  const playingSelected = selectedIsPlaying() && sample?.isPlaying;
-  $('play-btn').innerHTML = playingSelected ? PAUSE : PLAY;
-  $('play-btn').title = playingSelected ? 'Pause' : selectedIsPlaying() ? 'Resume' : 'Play this song';
+  const playing = hasPlayback() && sample.isPlaying;
+  $('play-btn').innerHTML = playing ? PAUSE : PLAY;
+  $('play-btn').title = playing ? 'Pause' : hasPlayback() ? 'Resume' : 'Play the one in front';
   $('play-btn').setAttribute('aria-label', $('play-btn').title);
 }
 
@@ -215,7 +212,7 @@ export function initPlayer({ onAuthLost: authLost, playSelected, onListen: liste
   if (inited) { poll(); return; }
   inited = true;
   $('play-btn').onclick = () => {
-    if (!selectedIsPlaying()) { onPlaySelected(); return; }
+    if (!hasPlayback()) { onPlaySelected(); return; }
     if (sample) {
       sample = { ...sample, progressMs: displayProgress(sample, Date.now()), isPlaying: !sample.isPlaying, sampledAt: Date.now(), corr: 0 };
       deck.setPlaying(sample.isPlaying);
