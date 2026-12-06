@@ -2,14 +2,14 @@
 import fs from 'node:fs';
 import { body, until, fakeAero } from './helpers.mjs';
 
-test('focus mode: the shelf fades away, the player comes to the middle of the room, the words go to its right', () => {
+test('focus mode: the shelf fades away, the player comes to the middle with its controls centred under it, the words on its right', () => {
   const css = fs.readFileSync('src/renderer/styles/app.css', 'utf8');
+  const eras = fs.readFileSync('src/renderer/styles/eras.css', 'utf8');
   expect(css).toMatch(/body\.focus #library \.scene,[^{]*\{opacity:0/);
-  expect(css).toMatch(/body\.focus #library \.player\{position:fixed;left:50%;top:50%/);
-  expect(css).toMatch(/body\.focus #library:has\(#lyrics:not\(\[hidden\]\)\) \.player\{left:27%\}/);
-  expect(css).toMatch(/body\.focus #library \.deck\{zoom:/);
+  expect(eras).toMatch(/body\.focus\[data-theme\] #library \.dock \.deck\{[^}]*left:50%;top:42%;transform:translate\(-50%,-50%\)/);
+  expect(eras).toMatch(/body\.focus\[data-theme\] #library \.dock \.ctls\{position:fixed;left:50%;[^}]*transform:translateX\(-50%\)/);
+  expect(eras).toMatch(/:has\(#lyrics:not\(\[hidden\]\)\) \.dock \.deck,[^{]*\.dock \.ctls\{left:27%\}/);
 });
-
 test('Focus button, F and Escape toggle focus mode; F is ignored while typing', async () => {
   document.body.innerHTML = body;
   globalThis.requestAnimationFrame = cb => setTimeout(cb, 16);

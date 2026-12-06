@@ -109,7 +109,7 @@ body.dark .overlay{background:rgba(0,0,0,.5)}
 .shelf-item:hover .rm,.shelf-item:focus-within .rm{opacity:1}
 
 /* Lyrics: small, under the shelf, out of the way */
-#lyrics{position:fixed;left:50%;bottom:215px;width:min(520px,40vw);height:80px;transform:translateX(-50%);z-index:5;pointer-events:none;overflow:hidden;text-align:center;color:var(--ink);
+#lyrics{position:fixed;left:50%;bottom:118px;width:min(520px,40vw);height:80px;transform:translateX(-50%);z-index:5;pointer-events:none;overflow:hidden;text-align:center;color:var(--ink);
   -webkit-mask:linear-gradient(180deg,transparent 0,#000 30%,#000 70%,transparent 100%);mask:linear-gradient(180deg,transparent 0,#000 30%,#000 70%,transparent 100%)}
 #lyrics .lyr-head{display:none}
 #lyr-list{position:absolute;left:0;right:0;top:0;transition:transform .7s cubic-bezier(.22,.8,.24,1);will-change:transform}
@@ -132,9 +132,6 @@ body.focus .focus-hint{animation:fadeHint 4s forwards}
 @keyframes fadeHint{0%,60%{opacity:.8}100%{opacity:0}}
 #library .scene,#library .top,#library .now,#library .dig,#library .shelf{transition:opacity .6s,filter .6s}
 body.focus #library .scene,body.focus #library .top,body.focus #library .now,body.focus #library .dig,body.focus #library .shelf{opacity:0;pointer-events:none}
-body.focus #library .player{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);flex-direction:column-reverse;align-items:center;gap:34px;z-index:12}
-body.focus #library:has(#lyrics:not([hidden])) .player{left:27%}
-body.focus #library .deck{zoom:1.45}
 body.focus #lyrics{left:auto;right:5vw;top:14vh;bottom:14vh;height:auto;width:42vw;transform:none;text-align:left;
   -webkit-mask:linear-gradient(180deg,transparent 0,#000 20%,#000 80%,transparent 100%);mask:linear-gradient(180deg,transparent 0,#000 20%,#000 80%,transparent 100%)}
 body.focus #lyr-list .ln{font-size:22px;padding:6px 0;white-space:normal;transform-origin:0 50%}

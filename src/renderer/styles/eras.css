@@ -676,14 +676,42 @@ body[data-theme] #library .lcd{text-overflow:ellipsis}
 /* The Vinyls crate sits at the same height as the other shelves */
 body[data-theme="vinyls"] #library .scene{top:130px}
 
-/* Roomier controls */
-body[data-theme] #library .ctls{width:310px;padding:18px 20px 16px}
-body[data-theme] #library .ctls h3{font-size:21px}
-body[data-theme] #library .ctls p{font-size:14px;margin:3px 0 12px}
-body[data-theme] #library .ctls .bar{height:5px;border-radius:3px}
-body[data-theme] #library .ctls .times{font-size:12px;margin-top:6px}
-body[data-theme] #library .ctls .row{gap:22px;margin-top:12px}
-body[data-theme] #library .ctl{width:52px;height:52px}
-body[data-theme] #library .ctl.big{width:66px;height:66px}
-body[data-theme] #library .ctl svg{width:18px;height:18px}
-body[data-theme] #library .ctl.big svg{width:24px;height:24px}
+/* One calm bar along the bottom: what's in front on the left, the controls in the middle, Dig on the right.
+   The player stands on its own above the bar, bottom right. */
+body[data-theme] #library .dock{left:24px;right:24px;bottom:20px;height:86px;padding:0 22px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:24px;flex-wrap:nowrap}
+body[data-theme] #library .dock::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:22px;background:var(--panel);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 18px 40px rgba(0,0,0,.18)}
+body[data-theme] #library .dock .sp{display:none}
+body[data-theme] #library .dock .player{display:contents}
+body[data-theme] #library .dock .card{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0;padding:0;width:auto;flex:none}
+body[data-theme] #library .dock .now{grid-column:1;min-width:0;padding-right:30px}
+body[data-theme] #library .dock .now .k{font-size:11px}
+body[data-theme] #library .dock .now h2{font-size:18px;margin:2px 0 0}
+body[data-theme] #library .dock .now p{font-size:13px}
+body[data-theme] #library .dock .now .star{top:50%;right:0;transform:translateY(-50%)}
+body[data-theme] #library .dock .ctls{grid-column:2;grid-row:1;display:grid;grid-template-columns:auto 300px;grid-template-rows:auto auto auto;column-gap:22px;align-items:center}
+body[data-theme] #library .dock .ctls .row{grid-column:1;grid-row:1/4;margin:0;gap:12px;align-items:center}
+body[data-theme] #library .dock .ctls h3{grid-column:2;grid-row:1;font-size:15px;margin:0}
+body[data-theme] #library .dock .ctls p{grid-column:2;grid-row:2;font-size:12px;margin:0 0 6px}
+body[data-theme] #library .dock .ctls .bar{grid-column:2;grid-row:3;height:4px;border-radius:2px;margin:0}
+body[data-theme] #library .dock .ctls .times{position:absolute;display:none}
+body[data-theme] #library .dock .ctl{width:44px;height:44px}
+body[data-theme] #library .dock .ctl.big{width:56px;height:56px}
+body[data-theme] #library .ctl svg{width:17px;height:17px}
+body[data-theme] #library .ctl.big svg{width:22px;height:22px}
+body[data-theme] #library .dock .dig{grid-column:3;justify-self:end;display:flex;align-items:center;gap:14px}
+body[data-theme] #library .dock .deck{position:fixed;right:30px;bottom:118px;transform:scale(.82);transform-origin:100% 100%;transition:transform .6s cubic-bezier(.3,.8,.2,1)}
+@media (max-width:1100px){body[data-theme] #library .dock .ctls{grid-template-columns:auto 200px}}
+@media (max-width:900px){body[data-theme] #library .dock .ctls h3,body[data-theme] #library .dock .ctls p,body[data-theme] #library .dock .ctls .bar{display:none}}
+
+/* Focus: the shelf and the bar fade away; the player sits in the middle with its controls centred under it,
+   and the words run on its right. */
+body.focus[data-theme] #library .dock::before,body.focus[data-theme] #library .dock .now,body.focus[data-theme] #library .dock .dig{opacity:0;pointer-events:none}
+body[data-theme] #library .dock::before,body[data-theme] #library .dock .now,body[data-theme] #library .dock .dig{transition:opacity .5s}
+body.focus[data-theme] #library .dock .deck{right:auto;bottom:auto;left:50%;top:42%;transform:translate(-50%,-50%) scale(1.45);transform-origin:50% 50%;z-index:12}
+body.focus[data-theme] #library .dock .ctls{position:fixed;left:50%;top:calc(42% + 230px);transform:translateX(-50%);z-index:12;padding:16px 22px;border-radius:20px;
+  background:var(--panel);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 18px 40px rgba(0,0,0,.25)}
+body.focus[data-theme] #library:has(#lyrics:not([hidden])) .dock .deck,body.focus[data-theme] #library:has(#lyrics:not([hidden])) .dock .ctls{left:27%}
+body[data-theme] #library .deck:focus:not(:focus-visible),body.focus[data-theme] #library .deck{outline:none}
+body[data-theme="xp"] #library .dock .deck{transform:scale(.68)}
+body.focus[data-theme="xp"] #library .dock .deck{transform:translate(-50%,-50%) scale(1.3)}
+body[data-theme="y2k"] #library .dock .deck{transform:scale(.74)}
