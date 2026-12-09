@@ -1,5 +1,5 @@
-export const THEMES = ['vinyls', 'y2k', 'aero', 'xp', 'ipod'];
-export const THEME_NAMES = { vinyls: 'Vinyls', y2k: 'Y2K', aero: 'Aero', xp: 'XP', ipod: 'iPod' };
+export const THEMES = ['vinyls', 'y2k', 'aero', 'tokyo', 'ipod'];
+export const THEME_NAMES = { vinyls: 'Vinyls', y2k: 'Y2K', aero: 'Aero', tokyo: 'Tokyo', ipod: 'iPod' };
 
 export function nextTheme(name) {
   const i = THEMES.indexOf(name);

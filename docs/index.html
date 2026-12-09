@@ -129,13 +129,13 @@ footer .glass{padding:22px;border-radius:18px;max-width:820px;margin:0 auto}
   <p class="lead">Your songs stand on a real 3D shelf. Scroll to flip through, click one to bring it forward, then play it, or pick it up and drop it on the player yourself.</p>
   <div class="switch" role="group" aria-label="Choose a theme">
     <button data-i="0" aria-pressed="true">Vinyls</button><button data-i="1" aria-pressed="false">Y2K</button>
-    <button data-i="2" aria-pressed="false">Aero</button><button data-i="3" aria-pressed="false">XP</button><button data-i="4" aria-pressed="false">iPod era</button>
+    <button data-i="2" aria-pressed="false">Aero</button><button data-i="3" aria-pressed="false">Tokyo</button><button data-i="4" aria-pressed="false">iPod era</button>
   </div>
   <div class="stage glass"><div class="frame">
     <img class="on" src="screens/vinyls.jpg" alt="Vinyls room" width="1280" height="800">
     <img src="screens/y2k.jpg" alt="Y2K room" width="1280" height="800">
     <img src="screens/aero.jpg" alt="Aero room" width="1280" height="800" loading="lazy">
-    <img src="screens/xp.jpg" alt="XP room" width="1280" height="800" loading="lazy">
+    <img src="screens/tokyo.jpg" alt="Tokyo room" width="1280" height="800" loading="lazy">
     <img src="screens/ipod.jpg" alt="iPod-era room" width="1280" height="800" loading="lazy">
   </div></div>
   <p class="cap" id="cap">Vinyls: the record leaves its sleeve and lands on the turntable.</p>
@@ -161,7 +161,7 @@ footer .glass{padding:22px;border-radius:18px;max-width:820px;margin:0 auto}
     <div class="glass"><img src="screens/dig.jpg" alt="Dig: three random songs pulled from the crate" width="1280" height="800" loading="lazy"></div>
     <div class="minis">
       <img src="screens/mini-aero.png" alt="Mini player, Aero" width="720" height="224" loading="lazy">
-      <img src="screens/mini-xp.png" alt="Mini player, XP" width="720" height="224" loading="lazy">
+      <img src="screens/mini-tokyo.png" alt="Mini player, Tokyo" width="720" height="224" loading="lazy">
       <img src="screens/mini-ipod.png" alt="Mini player, dark click-wheel" width="720" height="224" loading="lazy">
       <img src="screens/mini-y2k.png" alt="Mini player, dark Y2K" width="720" height="224" loading="lazy">
     </div>
@@ -200,10 +200,10 @@ npm start</pre></div></div>
 <script>
 const caps = [
   'Vinyls: the record leaves its sleeve and lands on the turntable.',
-  'Y2K: cassette cases on a glass shelf, and a silver tape deck.',
-  'Aero: clear CD cases that open, and a round aqua CD player.',
-  'XP: burned CD-Rs with masking tape, and a PC whose tray slides out.',
-  'iPod era: glossy album blocks on piano black, and a speaker dock.'
+  'Y2K: cassette cases on a glass shelf, and a see-through violet tape deck with chrome keys.',
+  'Aero: clear CD cases that open, and an aqua portable CD player with earphones.',
+  'Tokyo: MiniDiscs in clear cases on an ash shelf, and a brushed-silver MiniDisc deck.',
+  'iPod era: glossy album blocks on piano black, and a speaker dock with a click-wheel player.'
 ];
 const btns = document.querySelectorAll('.switch button');
 const shots = document.querySelectorAll('.stage img');

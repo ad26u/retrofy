@@ -4,15 +4,17 @@ import { THEMES, THEME_NAMES, nextTheme } from '../../src/renderer/theme.mjs';
 import { devicesFor } from '../../src/renderer/deck.mjs';
 
 test('five eras cycle in order, PSP is gone, unknown falls back to Vinyls', () => {
-  expect(THEMES).toEqual(['vinyls', 'y2k', 'aero', 'xp', 'ipod']);
-  expect(THEME_NAMES).toEqual({ vinyls: 'Vinyls', y2k: 'Y2K', aero: 'Aero', xp: 'XP', ipod: 'iPod' });
+  expect(THEMES).toEqual(['vinyls', 'y2k', 'aero', 'tokyo', 'ipod']);
+  expect(THEME_NAMES.tokyo).toBe('Tokyo');
+  expect(nextTheme('xp')).toBe('vinyls');   // XP is gone; an old saved choice falls back
+  expect(THEME_NAMES).toEqual({ vinyls: 'Vinyls', y2k: 'Y2K', aero: 'Aero', tokyo: 'Tokyo', ipod: 'iPod' });
   expect(nextTheme('vinyls')).toBe('y2k');
   expect(nextTheme('ipod')).toBe('vinyls');
   expect(nextTheme('psp')).toBe('vinyls');
 });
 
 test('each era has its own device', () => {
-  expect(['vinyls', 'y2k', 'aero', 'xp', 'ipod'].map(t => devicesFor(t)[0])).toEqual(['turntable', 'tapedeck', 'cdplayer', 'pc', 'dock']);
+  expect(['vinyls', 'y2k', 'aero', 'tokyo', 'ipod'].map(t => devicesFor(t)[0])).toEqual(['turntable', 'tapedeck', 'cdplayer', 'minidisc', 'dock']);
   expect(devicesFor('psp')).toEqual(['turntable']);
 });
 

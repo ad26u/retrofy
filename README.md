@@ -23,16 +23,16 @@ Retrofy is a desktop app for macOS and Windows. Your Spotify songs stand on a re
 
 ## Five rooms, five shelves, five players
 
-Each era is a whole room with its own shelf, its own media and its own player. The players are original designs, inspired by an era, not copies of real products.
+Each era is a whole room with its own shelf, its own media and its own player. The players are real 3D objects (drawn with [three.js](https://threejs.org)) that you can feel the weight of: they lean toward your mouse, give a little when something lands, and put the song in by hand. The old record, tape or disc comes out first, then the new one goes in. They are original designs, inspired by an era, not copies of real products.
 
 | | |
 |---|---|
 | <img src="docs/screens/vinyls.jpg" alt="Vinyls"> | <img src="docs/screens/y2k.jpg" alt="Y2K"> |
-| **Vinyls**: an antique wooden crate of record sleeves and a wooden turntable | **Y2K**: a glass shelf of cassette cases and a silver tape deck |
-| <img src="docs/screens/aero.jpg" alt="Aero"> | <img src="docs/screens/xp.jpg" alt="XP"> |
-| **Aero**: clear CD cases on a white shelf and a round aqua CD player | **XP**: burned CD-Rs with masking-tape labels and a PC whose tray slides out |
+| **Vinyls**: an antique wooden crate of record sleeves and a walnut turntable whose arm finds the groove | **Y2K**: a glass shelf of cassette cases and a see-through violet tape deck with chrome keys |
+| <img src="docs/screens/aero.jpg" alt="Aero"> | <img src="docs/screens/tokyo.jpg" alt="Tokyo"> |
+| **Aero**: clear CD cases on a white shelf and an aqua portable CD player with earphones | **Tokyo**: MiniDiscs in clear cases on an ash shelf, and a brushed-silver MiniDisc deck |
 | <img src="docs/screens/ipod.jpg" alt="iPod era"> | <img src="docs/screens/dig.jpg" alt="Dig"> |
-| **iPod era**: glossy album blocks on a piano-black shelf and a speaker dock | **Dig**: flip fast, slow down, and pull a few random songs to play as a set |
+| **iPod era**: glossy album blocks on a piano-black shelf and a speaker dock with a click-wheel player | **Dig**: flip fast, slow down, and pull a few random songs to play as a set |
 
 Every room also has a **night** look. Press **D**, or let it follow your computer.
 
@@ -43,7 +43,7 @@ Every room also has a **night** look. Press **D**, or let it follow your compute
 ## Features
 
 - **A shelf you touch.** It leans a little with your mouse, the one in front comes forward and opens, and a soft flick sounds as each one passes.
-- **Pick it up yourself.** Drag the record, tape or CD onto the player, or click it and watch it fly there.
+- **Pick it up yourself.** Drag the record, tape or CD onto the player, or click it and watch the player take it.
 - **Dig** (**G**): pull 1 to 5 random songs, swap any of them, and play them as a set.
 - **Smooth, spring-based motion**, soft light from the window and dust, sparkles or bubbles floating in it.
 - **Synced lyrics** from [LRCLIB](https://lrclib.net), small under the shelf. Click the player for **focus mode**: the shelf fades away and you sit with the player, the words beside it.
@@ -125,6 +125,7 @@ npm test   # 220+ tests (Vitest + jsdom)
 ## Credits
 
 Built by [@ad26u](https://github.com/ad26u) with Claude.
+The tape deck and the CD player bodies were modelled with [Sculta](https://github.com/wrong-nebula/sculta); their sources are in [`models/`](models). 3D by [three.js](https://threejs.org) (MIT), bundled in `src/renderer/vendor/three`.
 Retrofy is not affiliated with, endorsed by, or connected to Spotify, Sony, Microsoft or Apple. Spotify is a trademark of Spotify AB. All device designs in the app are original.
 
 ## License

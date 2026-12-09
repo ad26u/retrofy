@@ -16,7 +16,10 @@ async function run({ source, picked, tracks, flyIndex = null, onPlaying, onAuthL
   deck.setTrack(picked || null);
   deck.open();
   let flight = Promise.resolve();
-  if (flyIndex != null && stackApi()?.flyToDevice) {
+  if (deck.realtime) {
+    // A real 3D player puts the song in itself (and takes the old one out first): wait for it, but never forever.
+    flight = Promise.race([deck.landed, new Promise(res => setTimeout(res, 4500))]);
+  } else if (flyIndex != null && stackApi()?.flyToDevice) {
     // The flight IS the insert: the device holds its own entrance until the media lands.
     el.classList.add('flying', 'flown');
     flight = stackApi().flyToDevice(flyIndex).finally(() => el.classList.remove('flying'));
@@ -25,7 +28,7 @@ async function run({ source, picked, tracks, flyIndex = null, onPlaying, onAuthL
   const started = Date.now();
   const r = await aero.player.play(source, track, tracks);
   await flight;
-  if (flyIndex != null) deck.thud();
+  if (flyIndex != null && !deck.realtime) deck.thud();
   await new Promise(res => setTimeout(res, Math.max(0, MIN_FLOW_MS - (Date.now() - started))));
   try {
     deck.close();

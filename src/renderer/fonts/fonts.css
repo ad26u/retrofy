@@ -1,4 +1,4 @@
-/* Open fonts bundled so the app works offline: Inter, Syne, Caveat, Nunito Sans, DM Serif Display (SIL OFL 1.1); Permanent Marker (Apache 2.0). */
+/* Open fonts bundled so the app works offline: Inter, Syne, Caveat, Nunito Sans, DM Serif Display, Zen Maru Gothic (SIL OFL 1.1); Permanent Marker (Apache 2.0). */
 @font-face{font-family:"Caveat";font-style:normal;font-weight:600;font-display:swap;src:url("caveat-latin-600-normal.woff2") format("woff2")}
 @font-face{font-family:"DM Serif Display";font-style:normal;font-weight:400;font-display:swap;src:url("dm-serif-display-latin-400-normal.woff2") format("woff2")}
 @font-face{font-family:"Inter";font-style:normal;font-weight:400;font-display:swap;src:url("inter-latin-400-normal.woff2") format("woff2")}
@@ -10,3 +10,5 @@
 @font-face{font-family:"Permanent Marker";font-style:normal;font-weight:400;font-display:swap;src:url("permanent-marker-latin-400-normal.woff2") format("woff2")}
 @font-face{font-family:"Syne";font-style:normal;font-weight:600;font-display:swap;src:url("syne-latin-600-normal.woff2") format("woff2")}
 @font-face{font-family:"Syne";font-style:normal;font-weight:800;font-display:swap;src:url("syne-latin-800-normal.woff2") format("woff2")}
+@font-face{font-family:"Zen Maru Gothic";font-style:normal;font-weight:500;font-display:swap;src:url("zen-maru-gothic-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"Zen Maru Gothic";font-style:normal;font-weight:700;font-display:swap;src:url("zen-maru-gothic-latin-700-normal.woff2") format("woff2")}

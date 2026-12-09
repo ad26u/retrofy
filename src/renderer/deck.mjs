@@ -1,6 +1,7 @@
-import { deviceHTML, mediaHTML, DEVICE_NAMES } from './eras.mjs';
+import { deviceHTML, mediaHTML, DEVICE_NAMES, colorFor } from './eras.mjs';
+import { createStage } from './players3d/stage.mjs';
 
-const THEME_DEVICES = { vinyls: ['turntable'], y2k: ['tapedeck'], aero: ['cdplayer'], xp: ['pc'], ipod: ['dock'] };
+const THEME_DEVICES = { vinyls: ['turntable'], y2k: ['tapedeck'], aero: ['cdplayer'], tokyo: ['minidisc'], ipod: ['dock'] };
 export const STYLE_NAMES = DEVICE_NAMES;
 
 export function devicesFor(theme) {
@@ -9,8 +10,48 @@ export function devicesFor(theme) {
 
 const THEME_OF = Object.fromEntries(Object.entries(THEME_DEVICES).map(([t, [d]]) => [d, t]));
 
-// One device per era. The device holds the media in its .slot and shows words on its .lcd.
-export function createDeck(el) {
+// One device per era. Where WebGL runs, it is a real 3D player that puts the song in itself;
+// elsewhere it is the drawn device, which holds the media in its .slot and shows words on its .lcd.
+export function createDeck(el, { stage: makeStage = createStage } = {}) {
+  let stage = null;
+  try { stage = makeStage(el); } catch { stage = null; }
+  return stage ? realDeck(el, stage) : drawnDeck(el);
+}
+
+function realDeck(el, stage) {
+  let style = null, track = null, landed = Promise.resolve();
+  const colour = t => colorFor(THEME_OF[style] || 'vinyls', t);
+  el.classList.add('gl');
+  return {
+    realtime: true,
+    get style() { return style; },
+    get landed() { return landed; },
+    setStyle(name) {
+      const next = THEME_OF[name] ? name : 'turntable';
+      if (next === style) return;
+      style = next;
+      el.className = `deck gl dev-${style}`;
+      el.setAttribute('aria-label', `${DEVICE_NAMES[style]} · drop a song here to play it`);
+      stage.show(style, track, track ? colour(track) : undefined);
+    },
+    setTrack(t) {
+      if (!t) { if (track) { track = null; stage.eject(); } el.classList.remove('has-disc'); return; }
+      if (track && t.uri && t.uri === track.uri) return;
+      track = t;
+      el.classList.add('has-disc');
+      landed = stage.insert(t, colour(t));
+    },
+    setArt() {},
+    setLcd(text) { stage.setLcd?.(text); },
+    setProgress(frac, ms) { stage.setProgress?.(frac, ms); },
+    open() {}, close() { el.classList.remove('hot'); }, thud() {},
+    setPlaying(on) { stage.setPlaying(!!on); el.classList.toggle('playing', !!on); },
+    hasDisc() {},
+    slotRect() { return el.getBoundingClientRect(); },
+  };
+}
+
+function drawnDeck(el) {
   let style = null;
   let track = null;
   let thudT = 0;
@@ -21,6 +62,7 @@ export function createDeck(el) {
     s.innerHTML = track ? mediaHTML(THEME_OF[style], track, 'device') : '';
   };
   const api = {
+    realtime: false,
     get style() { return style; },
     setStyle(name) {
       const next = THEME_OF[name] ? name : 'turntable';

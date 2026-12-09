@@ -2,7 +2,7 @@ const MAP = {
   vinyls: { select: 'flick', load: 'sleeve-slide', insert: 'needle-drop', button: 'soft-click' },
   y2k: { select: 'flick', load: 'cart-slide', insert: 'snap', button: 'chrome-click' },
   aero: { select: 'flick', load: 'bubble-rise', insert: 'splash', button: 'glass-tap' },
-  xp: { select: 'flick', load: 'tray-motor', insert: 'tray-thunk', button: 'click' },
+  tokyo: { select: 'flick', load: 'tray-motor', insert: 'tray-thunk', button: 'click' },
   ipod: { select: 'flick', load: 'click', insert: 'soft-click', button: 'wheel-tick' },
 };
 

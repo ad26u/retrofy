@@ -62,9 +62,9 @@ test('expand opens the big window again (button or double-click)', async () => {
 });
 
 test('follows theme / dark changes made in the big window', () => {
-  localStorage.setItem('aero.theme', 'xp');
-  window.dispatchEvent(new StorageEvent('storage', { key: 'aero.theme', newValue: 'xp' }));
-  expect(document.body.dataset.theme).toBe('xp');
+  localStorage.setItem('aero.theme', 'tokyo');
+  window.dispatchEvent(new StorageEvent('storage', { key: 'aero.theme', newValue: 'tokyo' }));
+  expect(document.body.dataset.theme).toBe('tokyo');
   localStorage.setItem('aero.dark', 'off');
   window.dispatchEvent(new StorageEvent('storage', { key: 'aero.dark', newValue: 'off' }));
   expect(document.body.classList.contains('dark')).toBe(false);

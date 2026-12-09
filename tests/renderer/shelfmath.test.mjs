@@ -26,7 +26,7 @@ test('half way between items blends smoothly', () => {
 });
 
 test('every era has its own shelf feel', () => {
-  for (const t of ['vinyls', 'y2k', 'aero', 'xp', 'ipod']) expect(SHELF_FEEL[t].g1).toBeGreaterThan(0);
+  for (const t of ['vinyls', 'y2k', 'aero', 'tokyo', 'ipod']) expect(SHELF_FEEL[t].g1).toBeGreaterThan(0);
 });
 
 test('a wheel notch moves exactly one item', () => {

@@ -3,7 +3,7 @@ const KINDS = {
   vinyls: { n: 220, r: [0.5, 1.8], vx: 0.012, vy: [-0.3, 0.01], spin: 1.3 },
   y2k: { n: 200, r: [0.5, 1.6], vx: 0.01, vy: [-0.4, 0.008], spin: 1.6 },
   aero: { n: 70, r: [0.6, 1.8], vx: 0.006, vy: [-1, 0.01], spin: 1.6 },
-  xp: { n: 140, r: [0.5, 1.3], vx: 0.008, vy: [-0.45, 0.006], spin: 1.6 },
+  tokyo: { n: 140, r: [0.5, 1.3], vx: 0.008, vy: [-0.45, 0.006], spin: 1.6 },
   ipod: { n: 120, r: [0.5, 1.3], vx: 0.008, vy: [-0.45, 0.006], spin: 1.6 },
 };
 
@@ -55,7 +55,7 @@ export function startMotes(cv, { visible = () => true } = {}) {
       return;
     }
     const a = (0.55 + 0.45 * Math.sin(m.p)) * L * 0.55;
-    cx.fillStyle = theme === 'xp' ? `rgba(255,244,220,${a})` : `rgba(255,255,255,${a * 0.7})`;
+    cx.fillStyle = theme === 'tokyo' ? `rgba(255,244,220,${a})` : `rgba(255,255,255,${a * 0.7})`;
     cx.beginPath(); cx.arc(X, Y, m.r, 0, 6.3); cx.fill();
   }
   function frame(t) {

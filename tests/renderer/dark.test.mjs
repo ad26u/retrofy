@@ -27,7 +27,7 @@ test('dark button turns dark mode on and off, remembers it, and D does the same'
 
 test('every era has its own night look', () => {
   const css = fs.readFileSync('src/renderer/styles/eras.css', 'utf8');
-  for (const t of ['vinyls', 'y2k', 'aero', 'xp', 'ipod']) {
+  for (const t of ['vinyls', 'y2k', 'aero', 'tokyo', 'ipod']) {
     const vars = css.match(new RegExp(`body\\[data-theme="${t}"\\]\\{--wall1:light-dark\\([^)]*\\)`));
     expect(vars, t).not.toBeNull();
   }

@@ -4,7 +4,7 @@ export const SHELF_FEEL = {
   vinyls: { g1: 150, g: 34, ry: 72, z: -130, lift: 58 },
   y2k: { g1: 128, g: 26, ry: 74, z: -120, lift: 46 },
   aero: { g1: 160, g: 18, ry: 76, z: -130, lift: 40 },
-  xp: { g1: 160, g: 18, ry: 76, z: -130, lift: 40 },
+  tokyo: { g1: 118, g: 14, ry: 76, z: -130, lift: 40 },
   ipod: { g1: 160, g: 18, ry: 76, z: -130, lift: 40 },
 };
 

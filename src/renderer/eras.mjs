@@ -3,7 +3,7 @@ export const ERA = {
   vinyls: { one: 'record', many: 'records', shelf: 'Crate', on: 'In the crate', empty: 'Nothing on the deck', hint: 'Pick a record from the crate' },
   y2k: { one: 'tape', many: 'tapes', shelf: 'Rack', on: 'On the rack', empty: 'No tape in', hint: 'Pick a tape from the rack' },
   aero: { one: 'CD', many: 'CDs', shelf: 'Shelf', on: 'On the shelf', empty: 'No disc in', hint: 'Pick a CD from the shelf' },
-  xp: { one: 'CD', many: 'CDs', shelf: 'Shelf', on: 'On the shelf', empty: 'No disc in', hint: 'Pick a CD from the shelf' },
+  tokyo: { one: 'MiniDisc', many: 'MiniDiscs', shelf: 'Shelf', on: 'On the shelf', empty: 'No disc in', hint: 'Pick a MiniDisc from the shelf' },
   ipod: { one: 'song', many: 'songs', shelf: 'Shelf', on: 'On the shelf', empty: 'Nothing playing', hint: 'Pick a cover from the shelf' },
 };
 export const eraOf = theme => ERA[theme] || ERA.vinyls;
@@ -12,7 +12,7 @@ const PALETTES = {
   vinyls: ['#e85d3f', '#1f4e5f', '#c0392b', '#2e3a87', '#0f3d3e', '#3d5a80', '#141414', '#6a4c93', '#264653', '#6b705c'],
   y2k: ['#ff4fa3', '#6a5cff', '#14c8c8', '#ff9f1c', '#7ae582', '#b86bff', '#ff5d73', '#4fc3ff'],
   aero: ['#2a9be6', '#4cc46a', '#5ad1ff', '#7ed957', '#ffd84d', '#9fe0ff', '#ff9ac9', '#1c8fdc'],
-  xp: ['#245edb', '#3c9a3c', '#e8711a', '#5fa0ff', '#8a5cc7', '#d9343a', '#1aa0a8', '#f2b51c'],
+  tokyo: ['#c8323a', '#2f4a7a', '#e8a33d', '#3f8f7a', '#8e5fa8', '#e86a5a', '#6a7f9a', '#d9c27a'],
   ipod: ['#111114', '#f7c21b', '#2d7ff9', '#e8364f', '#13b28a', '#8a4dff', '#ff7a1a', '#f2f2f4'],
 };
 const SHELLS = ['#4b3d7a', '#c8336f', '#1f8f9a', '#e0a800', '#3a3a46', '#d9d9e6', '#7a2bd9', '#2c6be0'];
@@ -39,7 +39,7 @@ export function mediaHTML(theme, t, where = 'item') {
     return `<div class="cassette" style="${shell}"><div class="lab">${title}</div><div class="win"><i class="reel a"></i><i class="reel b"></i></div></div>`;
   }
   if (theme === 'aero') return `<div class="cd" style="${art}"><i></i><b>${artist}</b></div>`;
-  if (theme === 'xp') return `<div class="cdr"><b>${title}</b><i>${artist}</i></div>`;
+  if (theme === 'tokyo') return `<div class="md" style="--spine:${colorFor(theme, t)}"><b>${title}</b><i>${artist} · MD 74</i></div>`;
   if (theme === 'ipod') return `<div class="sq" style="${art}"></div>`;
   return `<div class="disc" style="${art}"><i></i></div>`;
 }
@@ -66,12 +66,9 @@ const DEVICES = {
     <div class="door"><div class="slot"></div></div><div class="meter"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="brandplate">RETROFY · AUTO REVERSE</div><div class="dial"></div><div class="led"></div><div class="lcd" hidden></div></div>`,
   cdplayer: `<div class="body"><div class="shell"></div><div class="well"><div class="slot"></div></div><div class="dome"></div><div class="led"></div><div class="lcd">RETROFY</div></div>`,
-  pc: `<div class="tower"><div class="tw"></div><div class="ts"></div><div class="tt"></div>
-    <div class="tray"><div class="slot"></div><div class="lipf"></div></div>
-    <div class="tf"><div class="bay a"><small>CD-RW</small><span class="act"></span><em></em></div><div class="bay b"></div>
-    <div class="logo">RETROFY</div><div class="pwr"></div><div class="ports"><i></i><i></i><b></b><b></b></div><div class="grille"></div></div><div class="lcd" hidden></div></div>`,
+  minidisc: `<div class="mdeck"><div class="mslot"><div class="slot"></div></div><div class="vfd"><b class="lcd">RETROFY</b></div><div class="jog"></div><div class="led"></div></div>`,
   dock: `<div class="pod"><div class="scr"><div class="slot"></div><b class="lcd">Retrofy</b><s><i class="pbar"></i></s></div><div class="btns"><i></i><i></i><i></i></div><div class="strip"></div></div>
     <div class="dock2"><div class="spk l"></div><div class="spk r"></div><div class="dled"></div></div>`,
 };
-export const DEVICE_NAMES = { turntable: 'Turntable', tapedeck: 'Tape deck', cdplayer: 'CD player', pc: 'PC with CD drive', dock: 'Speaker dock' };
+export const DEVICE_NAMES = { turntable: 'Turntable', tapedeck: 'Tape deck', cdplayer: 'CD player', minidisc: 'MiniDisc deck', dock: 'Speaker dock' };
 export const deviceHTML = style => DEVICES[style] || DEVICES.turntable;

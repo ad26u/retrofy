@@ -9,9 +9,10 @@ test('each era puts its own thing on the shelf', () => {
   expect(mediaHTML('y2k', t)).toContain('cassette v');
   expect(mediaHTML('y2k', t, 'device')).toMatch(/class="cassette"/);
   expect(mediaHTML('aero', t)).toContain('class="cd"');
-  expect(mediaHTML('xp', t)).toContain('class="cdr"');
+  expect(mediaHTML('tokyo', t)).toContain('class="md"');
+  expect(mediaHTML('tokyo', t)).toContain('Paper &lt;Moons&gt;');
   expect(mediaHTML('ipod', t)).toContain('class="sq"');
-  for (const th of ['vinyls', 'y2k', 'aero', 'xp', 'ipod']) expect(itemHTML(th, t)).toMatch(/^<div class="rec"[\s\S]*class="media"/);
+  for (const th of ['vinyls', 'y2k', 'aero', 'tokyo', 'ipod']) expect(itemHTML(th, t)).toMatch(/^<div class="rec"[\s\S]*class="media"/);
 });
 
 test('titles are escaped and cover links cannot break out of the style', () => {
@@ -26,16 +27,17 @@ test('colours are stable per song, and words follow the era', () => {
   expect(colorFor('vinyls', t)).toBe(colorFor('vinyls', { ...t }));
   expect(eraOf('vinyls').many).toBe('records');
   expect(eraOf('y2k').one).toBe('tape');
+  expect(eraOf('tokyo').one).toBe('MiniDisc');
   expect(eraOf('nope')).toBe(eraOf('vinyls'));
 });
 
 test('the device shows the playing song in its slot, in its own era', () => {
   const el = document.createElement('div');
   const d = createDeck(el);
-  d.setStyle('pc');
-  expect(el.className).toBe('deck dev-pc');
+  d.setStyle('minidisc');
+  expect(el.className).toBe('deck dev-minidisc');
   d.setTrack(t);
-  expect(el.querySelector('.slot .cdr b').textContent).toBe('Paper <Moons>');
+  expect(el.querySelector('.slot .md b').textContent).toBe('Paper <Moons>');
   expect(el.classList.contains('has-disc')).toBe(true);
   d.setStyle('turntable');
   expect(el.querySelector('.slot .disc')).toBeTruthy();   // same song, now a record

@@ -7,7 +7,7 @@ test('each era has its own sounds, and flipping is a soft flick everywhere', () 
   expect(soundFor('vinyls', 'load')).toBe('sleeve-slide');
   expect(soundFor('vinyls', 'insert')).toBe('needle-drop');
   expect(soundFor('aero', 'insert')).toBe('splash');
-  expect(soundFor('xp', 'load')).toBe('tray-motor');
+  expect(soundFor('tokyo', 'load')).toBe('tray-motor');
   expect(soundFor('y2k', 'insert')).toBe('snap');
   expect(soundFor('ipod', 'select')).toBe('flick');
   expect(soundFor('nope', 'select')).toBe('flick');

@@ -92,9 +92,9 @@ function renderLyrics(posMs) {
 
 window.addEventListener('resize', () => { if (lastIdx !== null) markLyrics($('lyrics'), lastIdx); });
 
-function setFill(frac) {
+function setFill(frac, ms) {
   $('p-prog-fill').style.clipPath = `inset(0 ${((1 - frac) * 100).toFixed(3)}% 0 0)`;
-  deck.setProgress(frac);
+  deck.setProgress(frac, ms);
   $('p-prog').style.setProperty('--p', Math.max(0, Math.min(1, frac)).toFixed(4));
 }
 
@@ -103,7 +103,7 @@ function tick() {
   const pos = sample ? displayProgress(sample, Date.now()) : 0;
   renderLyrics(pos);
   if (sample) {
-    setFill(sample.durationMs ? pos / sample.durationMs : 0);
+    setFill(sample.durationMs ? pos / sample.durationMs : 0, pos);
     const txt = formatTime(pos);
     if (txt !== lastPosText) { lastPosText = txt; $('p-pos').textContent = txt; }
   }

@@ -6,7 +6,7 @@ import { attachLife } from '../../src/renderer/deviceLife.mjs';
 test('every device sits in its own 3D body with a soft shadow under it', () => {
   const el = document.createElement('div');
   const d = createDeck(el);
-  for (const s of ['turntable', 'tapedeck', 'cdplayer', 'pc', 'dock']) {
+  for (const s of ['turntable', 'tapedeck', 'cdplayer', 'minidisc', 'dock']) {
     d.setStyle(s);
     expect(el.querySelector(':scope > .dshadow')).toBeTruthy();
     expect(el.querySelector(':scope > .dev3d .slot')).toBeTruthy();

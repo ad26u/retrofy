@@ -1,0 +1,39 @@
+# Y2K tape deck, Z-up, front faces -y. 1 unit = 1 cm.
+W = 32
+D = 12
+H = 13
+B = 0.8
+top = B + H
+
+# the plastic body: rounded corners and soft rims, with recesses for the tape door, speaker, keys and meter
+shell = box(W, D, H, z0=B)
+  | bevel(vertical, 2.6, segs=6)
+  | bevel(top_rim, 1.6, segs=4)
+  | bevel(bottom_rim, 1.0, segs=3)
+  | cut(box(15.2, 2, 8.6), at=(-6.5, -D/2, 6.8))
+  | cut(cyl(3.3, 2, segs=64, axis=y), at=(9, -D/2, 4.6))
+  | cut(box(10.6, 2, 4.2), at=(8.5, -D/2, 10.7))
+  | cut(box(14.2, 6, 2), at=(-6.4, -2.2, top))
+  | smooth(35)
+  | mat("violet", color=(0.72, 0.6, 1.0))
+
+# the handle: two chrome towers screwed into the top, a pivot on each, and a bar between them
+_post = cyl(0.95, 3.2, segs=32)
+_pivot = cyl(1.35, 1.0, segs=32, axis=x)
+_foot = box(3.2, 3.2, 0.9) | bevel(vertical, 1.2, segs=4)
+mounts = _foot | move(-10.5, 2.5, top + 0.25)
+  | add(_foot, at=(10.5, 2.5, top + 0.25))
+  | add(_post, at=[(-10.5, 2.5, top + 1.6), (10.5, 2.5, top + 1.6)])
+  | add(_pivot, at=[(-10.5, 2.5, top + 3.1), (10.5, 2.5, top + 3.1)])
+  | smooth(40)
+  | mat("chrome", color=(0.95, 0.95, 0.97), metallic=1, roughness=0.08)
+handle = tube([(-10.5, 2.5, top + 3.1), (-10.5, 2.5, top + 5.6), (-9.6, 2.5, top + 7.3), (-7.6, 2.5, top + 8.0), (7.6, 2.5, top + 8.0), (9.6, 2.5, top + 7.3), (10.5, 2.5, top + 5.6), (10.5, 2.5, top + 3.1)], r=0.62)
+  | smooth(50)
+  | mat("chrome", color=(0.95, 0.95, 0.97), metallic=1, roughness=0.08)
+grip = cyl(0.95, 11, segs=40, axis=x, at=(0, 2.5, top + 8.0))
+  | smooth(40)
+  | mat("rubber", color=(0.12, 0.1, 0.16), roughness=0.85)
+
+# rubber feet
+feet = cyl(1.05, 0.9, segs=32, at=[(-12, -3.5, 0.45), (12, -3.5, 0.45), (-12, 3.5, 0.45), (12, 3.5, 0.45)])
+  | mat("rubber", color=(0.05, 0.05, 0.05), roughness=0.95)
