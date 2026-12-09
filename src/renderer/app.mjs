@@ -44,12 +44,19 @@ function applyDark(on, { save = true } = {}) {
 applyDark(readDark(), { save: false });
 $('dark-btn').onclick = () => {
   const next = !document.body.classList.contains('dark');
-  if (document.startViewTransition) document.startViewTransition(() => applyDark(next)); // soft cross-fade
+  if (document.startViewTransition) softly(() => applyDark(next)); // soft cross-fade
   else applyDark(next);
   playSound('button');
 };
 $('blur-btn').onclick = () => applyBlur(document.body.classList.contains('no-blur'));
 
+// A view transition that is skipped (window hidden, another one started) is fine: don't report it as an error.
+function softly(change) {
+  try {
+    const vt = document.startViewTransition(change);
+    vt.ready?.catch(() => {}); vt.finished?.catch(() => {}); vt.updateCallbackDone?.catch(() => {});
+  } catch { change(); }
+}
 let dig = null;
 function applyTheme(name) {
   const t = THEMES.includes(name) ? name : THEMES[0];
@@ -107,7 +114,7 @@ let shelf = null;
 
 function setFocus(on) {
   // The player glides to the middle of the room (and back) instead of jumping.
-  if (document.startViewTransition) document.startViewTransition(() => document.body.classList.toggle('focus', on));
+  if (document.startViewTransition) softly(() => document.body.classList.toggle('focus', on));
   else document.body.classList.toggle('focus', on);
   $('focus-btn').setAttribute('aria-pressed', String(on));
   try {
