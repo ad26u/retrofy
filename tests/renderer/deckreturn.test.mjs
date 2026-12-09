@@ -28,3 +28,4 @@ test('dropping it anywhere else puts it back on the shelf', async () => {
   expect(calls).toHaveLength(0);
   expect(document.querySelector('#library .ghost')).toBeNull();
 }, 20000);
+

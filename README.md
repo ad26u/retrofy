@@ -43,7 +43,8 @@ Every room also has a **night** look. Press **D**, or let it follow your compute
 ## Features
 
 - **A shelf you touch.** It leans a little with your mouse, the one in front comes forward and opens, and a soft flick sounds as each one passes.
-- **Pick it up yourself.** Drag the record, tape or CD onto the player, or click it and watch the player take it.
+- **Pick it up yourself.** Drag the record, tape or CD onto the player, or click it and watch the player take it. Changing songs works like a hand would: the old one goes back toward the shelf while the new one passes it on the way in.
+- **Play the player itself.** In focus mode its own buttons, keys, lids and doors work: press PLAY on the tape deck, skip with the click wheel, lift the CD lid to pause.
 - **Dig** (**G**): pull 1 to 5 random songs, swap any of them, and play them as a set.
 - **Smooth, spring-based motion**, soft light from the window and dust, sparkles or bubbles floating in it.
 - **Synced lyrics** from [LRCLIB](https://lrclib.net), small under the shelf. Click the player for **focus mode**: the shelf fades away and you sit with the player, the words beside it.

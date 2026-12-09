@@ -148,6 +148,8 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
     return g;
   }
   function ghostSize() {
+    // with a real 3D player the one in your hand is hand-sized; a tape is wider than it is tall
+    if (deck.realtime) return theme === 'y2k' ? { width: 150, height: 96 } : { width: 140, height: 140 };
     const r = deck.slotRect();
     const k = r.width ? Math.max(1, 150 / Math.max(r.width, r.height)) : 1;
     return { width: (r.width || 160) * k, height: (r.height || 160) * k };
@@ -186,7 +188,14 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
     if (hot) { deck.setTrack(items[p.i]); deck.open(); deckEl.classList.add('flying'); }
     host.classList.remove('dragging');
     const from = g.getBoundingClientRect();
-    const to = hot ? deck.slotRect() : (srcRect(p.i) || from);
+    let to = hot ? deck.slotRect() : (srcRect(p.i) || from);
+    if (hot && deck.realtime) {
+      // it goes into the player's seat, getting smaller as it goes in, and the 3D player takes it from there
+      const gw = parseFloat(g.style.width), gh = parseFloat(g.style.height);
+      const k = to.width / Math.max(gw, gh), cx = to.left + to.width / 2, cy = to.top + to.height / 2;
+      to = { left: cx - gw * k / 2, top: cy - gh * k / 2, width: gw * k, height: gh * k };
+      g.classList.add('into');
+    }
     land(g, from, to, hot ? 480 : 560).then(() => {
       dragI = -1; locked = false; wake();
       deckEl.classList.remove('flying');

@@ -1,5 +1,7 @@
 // The stage the real 3D players stand on: one canvas inside the player box, soft room light,
 // a shadow on the room's own floor, the lean toward the mouse, and the give when something lands.
+// Every player is built once and kept, and the others are built and warmed up while the app is idle,
+// so changing era is instant. In focus mode the player's own buttons, keys, lids and doors work.
 import { THREE, spring } from './kit.mjs';
 import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
 
@@ -20,6 +22,8 @@ export function canRun3D() {
     return !!gl;
   } catch { return false; }
 }
+
+const idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 200));
 
 export function createStage(host) {
   if (!canRun3D()) return null;
@@ -46,16 +50,49 @@ export function createStage(host) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShadowMaterial({ opacity: .3 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
-  const S = { sag: { x: 0, v: 0 }, yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 } };
-  let dev = null, style = null, want = false, waiters = [], frameFit = null, raf = 0, last = 0, building = null, lastBusy = 0, skip = 0;
+  const S = { sag: { x: 0, v: 0 }, yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, face: { x: -1, v: 0 } };
+  const cache = new Map();                 // style -> Promise<player>
+  let dev = null, style = null, want = false, waiters = [], pending = null, frameFit = null, raf = 0, last = 0, lastBusy = 0, skip = 0;
+  let onAction = () => {}, hover = null;
+  const inFocus = () => document.body.classList.contains('focus');
   const api = {
     thud(k = 4) { S.sag.v -= k; },
-    started() { dev?.setPlaying(want); const w = waiters; waiters = []; w.forEach(f => f()); },
+    started() {
+      if (pending) { const p = pending; pending = null; dev.insert(p.track, p.color); return; }   // a newer song came while this one went in
+      dev?.setPlaying(want);
+      const w = waiters; waiters = []; w.forEach(f => f());
+    },
   };
+
+  const get = name => {
+    if (!cache.has(name)) cache.set(name, BUILDERS[name]().then(m => m.build()));
+    return cache.get(name);
+  };
+  // Build the other players now, and draw each once off screen so its shaders and textures are ready.
+  let warmed = false;
+  function warmTheRest() {
+    if (warmed) return; warmed = true;
+    const rt = new THREE.WebGLRenderTarget(64, 64);
+    const queue = STYLES_3D.filter(s => s !== style);
+    const step = () => {
+      const name = queue.shift();
+      if (!name) { rt.dispose(); return; }
+      get(name).then(d => idle(() => {
+        if (d !== dev) {
+          const shown = dev?.root; if (shown) shown.visible = false;
+          scene.add(d.root);
+          try { renderer.setRenderTarget(rt); renderer.render(scene, camera); } finally { renderer.setRenderTarget(null); }
+          scene.remove(d.root); if (shown) shown.visible = true;
+        }
+        idle(step);
+      })).catch(() => idle(step));
+    };
+    idle(step);
+  }
 
   function fit() {
     if (!dev) return;
-    // Frame the player: the whole thing with its media path in view, seen a little from above.
+    // Frame the player: the whole thing with its media in its seat, seen a little from above.
     const box = new THREE.Box3().setFromObject(dev.body);
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     const vfov = camera.fov * Math.PI / 180, hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
@@ -63,8 +100,7 @@ export function createStage(host) {
     frameFit = { R, look: sphere.center.clone().add(new THREE.Vector3(0, dev.view.lift || 0, 0)) };
   }
   function size() {
-    const r = host.getBoundingClientRect();
-    const w = host.clientWidth || r.width, h = host.clientHeight || r.height;
+    const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * 1.6, 3));   // the box is scaled up in focus
     renderer.setSize(w, h, false);
@@ -77,6 +113,7 @@ export function createStage(host) {
   function tick(now) {
     raf = 0;
     if (document.hidden) { last = 0; return; }   // resumes on visibilitychange
+    if (window.__retrofyHold) { raf = requestAnimationFrame(tick); return; }   // frame-by-frame checks drive it with advance()
     const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60; last = now;
     const t = now / 1000;
     const dark = document.body.classList.contains('dark');
@@ -87,23 +124,64 @@ export function createStage(host) {
     spring(S.yaw, (parseFloat(cs.getPropertyValue('--ry')) || 0) * .018, dt, 1.1, .75);
     spring(S.pitch, -(parseFloat(cs.getPropertyValue('--rx')) || 0) * .012, dt, 1.1, .75);
     spring(S.sag, 0, dt, 3.2, .35);
+    // on the shelf the player turns toward the shelf; in focus it faces you the way it was designed
+    spring(S.face, inFocus() ? 1 : -1, dt, .8, .85);
     // When nothing is happening (no song going in, not playing, nothing settling) draw a few frames a second only.
-    const settling = Math.abs(S.sag.x) + Math.abs(S.sag.v) + Math.abs(S.yaw.v) + Math.abs(S.pitch.v) > 1e-3;
-    if (dev?.busy || want || settling) lastBusy = now;
-    const idle = now - lastBusy > 3000;
-    if (idle && (skip = (skip + 1) % 10) !== 0) { raf = requestAnimationFrame(tick); return; }
+    const settling = Math.abs(S.sag.x) + Math.abs(S.sag.v) + Math.abs(S.yaw.v) + Math.abs(S.pitch.v) + Math.abs(S.face.v) > 1e-3;
+    if (dev?.busy || want || settling || hover) lastBusy = now;
+    const quiet = now - lastBusy > 3000;
+    if (quiet && (skip = (skip + 1) % 10) !== 0) { raf = requestAnimationFrame(tick); return; }
     if (dev && frameFit) {
-      dev.update(idle ? Math.min(.05, dt * 10) : dt, t, api);
+      dev.update(quiet ? Math.min(.05, dt * 10) : dt, t, api);
       dev.body.position.y = S.sag.x * .25 + (dev.humming ? Math.sin(t * 2) * .05 : 0);
-      const yaw = dev.view.yaw + S.yaw.x, pitch = dev.view.pitch + S.pitch.x, { R, look } = frameFit;
+      const yaw = dev.view.yaw * S.face.x + S.yaw.x, pitch = dev.view.pitch + S.pitch.x, { R, look } = frameFit;
       camera.position.set(look.x + Math.sin(yaw) * Math.cos(pitch) * R, look.y + Math.sin(pitch) * R, look.z + Math.cos(yaw) * Math.cos(pitch) * R);
       camera.lookAt(look);
       renderer.render(scene, camera);
     }
     raf = requestAnimationFrame(tick);
   }
-  const wake = () => { if (!raf && !document.hidden) raf = requestAnimationFrame(tick); };
+  // wake up and draw every frame again for a while (something changed)
+  const wake = () => { lastBusy = performance.now(); skip = 0; if (!raf && !document.hidden) raf = requestAnimationFrame(tick); };
   document.addEventListener('visibilitychange', wake);
+  new MutationObserver(wake).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // focus, dark
+
+  // ---------- your hand on the player (focus mode only) ----------
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function hit(e) {
+    if (!dev?.controls || !inFocus()) return null;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const objs = dev.controls.map(c => c.obj);
+    const h = ray.intersectObjects(objs, true)[0];
+    if (!h) return null;
+    const c = dev.controls.find(k => { let o = h.object; while (o) { if (o === k.obj) return true; o = o.parent; } return false; });
+    if (!c) return null;
+    if (c.zone) { const z = c.zone(c.obj.worldToLocal(h.point.clone())); return z ? { c, action: z[0], label: z[1] } : null; }
+    return { c, action: c.action, label: c.label };
+  }
+  canvas.addEventListener('pointermove', e => {
+    const h = hit(e);
+    hover = h;
+    canvas.style.cursor = h ? 'pointer' : '';
+    canvas.title = h ? h.label : '';
+    if (h) wake();
+  });
+  canvas.addEventListener('pointerleave', () => { hover = null; canvas.style.cursor = ''; canvas.title = ''; });
+  canvas.addEventListener('click', e => {
+    const h = hit(e);
+    if (!h || !dev) return;
+    e.stopPropagation();                      // a press on the player is not a click that leaves focus
+    h.c.press?.();
+    lastBusy = performance.now(); wake();
+    if (h.action === 'lid') {
+      if (dev.setLid?.(!dev.lidOpen)) onAction(dev.lidOpen ? 'pause' : 'play', h.action);
+      return;
+    }
+    if ((h.action === 'toggle' || h.action === 'play') && dev.lidOpen) { dev.setLid(false); onAction('play', h.action); return; }
+    onAction(h.action, h.action);
+  });
 
   function dispose(obj) {
     obj.traverse(o => {
@@ -116,29 +194,51 @@ export function createStage(host) {
     canvas,
     get style() { return style; },
     get busy() { return !!dev?.busy; },
-    // Put a player on the stage. Returns when it stands there.
+    set onAction(fn) { onAction = typeof fn === 'function' ? fn : () => {}; },
+    // Put a player on the stage. A player already built is shown at once.
     async show(name, track = null, color) {
       if (!BUILDERS[name]) name = 'turntable';
       if (name === style && dev) return;
       style = name;
-      const mine = building = (async () => (await BUILDERS[name]()).build())();
-      const next = await mine;
-      if (building !== mine) return;          // another theme was picked while this one was building
-      if (dev) { scene.remove(dev.root); dispose(dev.root); }
+      const next = await get(name);
+      if (style !== name) return;              // another era was picked while this one was building
+      if (dev && dev !== next) { dev.setPlaying(false); scene.remove(dev.root); }
       dev = next; scene.add(dev.root);
+      if (track) { dev.place(track, color); dev.setPlaying(want); } else if (dev.loaded) dev.eject?.();
       size(); wake();
-      if (track) { dev.place(track, color); dev.setPlaying(want); }
+      warmTheRest();
     },
-    // The song goes in: the old media comes out first, the new one is put in with care.
+    // The song goes in: the old media comes out while the new one is brought in, like a hand trading one for another.
     insert(track, color) {
       if (!dev) return Promise.resolve();
-      return new Promise(res => { waiters.push(res); dev.insert(track, color); wake(); });
+      return new Promise(res => {
+        waiters.push(res);
+        if (dev.busy) pending = { track, color }; else dev.insert(track, color);
+        lastBusy = performance.now(); wake();
+      });
     },
-    eject() { dev?.eject?.(); },
-    setPlaying(on) { want = !!on; if (dev && !dev.busy) dev.setPlaying(want); },
+    eject() { dev?.eject?.(); wake(); },
+    setPlaying(on) { want = !!on; if (dev && !dev.busy) dev.setPlaying(want); wake(); },
     setLcd(text) { dev?.setLcd?.(text); },
-    setProgress(f) { dev?.setProgress?.(f); },
-    thud(k) { api.thud(k); },
-    destroy() { cancelAnimationFrame(raf); ro?.disconnect(); document.removeEventListener('visibilitychange', wake); if (dev) dispose(dev.root); renderer.dispose(); canvas.remove(); },
+    setProgress(f, ms) { dev?.setProgress?.(f, ms); },
+    thud(k) { api.thud(k); wake(); },
+    // Where the media sits, on screen: where a song dropped by hand should go.
+    seatRect() {
+      const r = canvas.getBoundingClientRect();
+      if (!dev?.seatPoint || !r.width) return r;
+      const p = dev.body.localToWorld(dev.seatPoint.clone()).project(camera);
+      const x = r.left + (p.x + 1) / 2 * r.width, y = r.top + (1 - p.y) / 2 * r.height, s = Math.min(r.width, r.height) * .34;
+      return new DOMRect(x - s / 2, y - s / 2, s, s);
+    },
+    // For frame-by-frame checks: run the player forward by `sec` in small steps and draw once.
+    advance(sec, step = 1 / 60) {
+      if (!dev || !frameFit) return;
+      for (let t = 0; t < sec; t += step) { dev.update(step, performance.now() / 1000 + t, api); spring(S.face, inFocus() ? 1 : -1, step, .8, .85); spring(S.sag, 0, step, 3.2, .35); }
+      dev.body.position.y = S.sag.x * .25;
+      const yaw = dev.view.yaw * S.face.x, pitch = dev.view.pitch, { R, look } = frameFit;
+      camera.position.set(look.x + Math.sin(yaw) * Math.cos(pitch) * R, look.y + Math.sin(pitch) * R, look.z + Math.cos(yaw) * Math.cos(pitch) * R);
+      camera.lookAt(look); renderer.render(scene, camera);
+    },
+    destroy() { cancelAnimationFrame(raf); ro?.disconnect(); document.removeEventListener('visibilitychange', wake); cache.forEach(p => p.then(d => dispose(d.root))); renderer.dispose(); canvas.remove(); },
   };
 }

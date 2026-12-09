@@ -12,6 +12,8 @@ function fakeStage() {
     setLcd: x => calls.push(['lcd', x]),
     setProgress: (f, ms) => calls.push(['progress', f, ms]),
     thud: () => calls.push(['thud']),
+    seatRect: () => new DOMRect(100, 200, 80, 80),
+    set onAction(fn) { s.action = fn; },
   };
   return () => s;
 }
@@ -49,4 +51,15 @@ test('without WebGL (or if the stage cannot start) the drawn device is used', ()
   expect(d.realtime).toBe(false);
   d.setStyle('tapedeck');
   expect(el.querySelector('.slot')).toBeTruthy();
+});
+
+test('a song dropped by hand goes to the seat, and the player\'s own buttons reach the app', () => {
+  const el = document.createElement('div');
+  const make = fakeStage();
+  const d = createDeck(el, { stage: make });
+  const got = [];
+  d.onAction = a => got.push(a);
+  make().action('next');
+  expect(got).toEqual(['next']);
+  expect(d.slotRect()).toMatchObject({ x: 100, y: 200, width: 80, height: 80 });
 });

@@ -107,3 +107,36 @@ export function part(scene, name, mat) {
   o.traverse(m => { if (m.isMesh) { m.material = mat; m.castShadow = true; m.receiveShadow = true; } });
   return o;
 }
+
+// ---------- changing the song like a person would ----------
+// One timeline for every player. With a song already in, the old one pops/lifts first and leaves toward the
+// shelf while the new one is already on its way in (the two pass each other, like one hand trading for another);
+// then the new one is seated and the lid/door/flap closes. Times in seconds.
+export function plan(hasOld) {
+  return hasOld
+    ? { open: [0, .35], out: [.2, 1.05], in: [.55, 1.35], seat: [1.3, 1.8], close: [1.8, 2.15], end: 2.3 }
+    : { open: [0, .35], out: null, in: [.1, .85], seat: [.8, 1.3], close: [1.3, 1.65], end: 1.8 };
+}
+export const within = (t, w) => (w ? seg(t, w[0], w[1]) : 0);
+// The old one: up off its seat first, then away along a curve toward the shelf side.
+export function leave(u, seat, hover, via, aside) {
+  const up = eio(Math.min(1, u / .35)), go = eio(Math.max(0, (u - .3) / .7));
+  return go > 0 ? bez(hover, via, aside, go) : lerp3(seat, hover, up);
+}
+// The new one: arrives along its own curve (higher and nearer than the old one leaves), settles over the seat.
+export const arrive = (u, away, via, hover) => bez(away, via, hover, eout(u));
+
+// A button you can press with the mouse in focus mode: it goes in and springs back.
+export function pushButton(obj, action, label, { dir = [0, -1, 0], depth = .25 } = {}) {
+  const base = obj.position.clone(), s = { x: 0, v: 0 };
+  let held = 0;
+  return {
+    obj, action, label,
+    press() { held = .12; },
+    update(dt) {
+      if (held > 0) held -= dt;
+      spring(s, held > 0 ? 1 : 0, dt, 4, .55);
+      obj.position.set(base.x + dir[0] * depth * s.x, base.y + dir[1] * depth * s.x, base.z + dir[2] * depth * s.x);
+    },
+  };
+}

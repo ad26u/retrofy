@@ -1,6 +1,6 @@
 // Vinyls: a walnut turntable with a brushed platter, a felt mat and a tonearm that finds the groove.
 // A record is brought in by hand, levelled over the spindle, slid down it, and settles with a small wobble.
-import { THREE, RoundedBoxGeometry, canvasTex, rnd, spring, seg, eio, eout, ein, lerp3, bez, once, coverTexture } from './kit.mjs';
+import { THREE, RoundedBoxGeometry, canvasTex, rnd, spring, eio, eout, lerp3, once, coverTexture, plan, within, leave, arrive, pushButton } from './kit.mjs';
 
 export function build() {
   const walnut = canvasTex(1024, 1024, (g, w, h) => {
@@ -51,13 +51,18 @@ export function build() {
   add(platter, new THREE.CylinderGeometry(14.9, 14.9, .25, 128), M.felt, { p: { y: 1.92 } });
   add(platter, new THREE.CylinderGeometry(.36, .36, 2.4, 24), M.chrome, { p: { y: 2.6 } });
   add(platter, new THREE.SphereGeometry(.36, 24, 12), M.chrome, { p: { y: 3.8 } });
-  // the record
-  const record = new THREE.Group(); record.visible = false; platter.add(record);
-  add(record, new THREE.CylinderGeometry(14.8, 14.8, .22, 160, 1), M.vinyl);
-  const top = add(record, new THREE.CircleGeometry(14.8, 160), M.vinyl, { p: { y: .115 }, r: [-Math.PI / 2, 0, 0] });
-  top.castShadow = false;
-  const labelMat = new THREE.MeshPhysicalMaterial({ roughness: .6, clearcoat: .2 });
-  add(record, new THREE.CircleGeometry(4.9, 96), labelMat, { p: { y: .125 }, r: [-Math.PI / 2, 0, 0] }).castShadow = false;
+  // two records, so the old one can leave while the new one comes in
+  function makeRecord() {
+    const record = new THREE.Group(); record.visible = false; platter.add(record);
+    add(record, new THREE.CylinderGeometry(14.8, 14.8, .22, 160, 1), M.vinyl);
+    add(record, new THREE.CircleGeometry(14.8, 160), M.vinyl, { p: { y: .115 }, r: [-Math.PI / 2, 0, 0] }).castShadow = false;
+    const labelMat = new THREE.MeshPhysicalMaterial({ roughness: .6, clearcoat: .2 });
+    add(record, new THREE.CircleGeometry(4.9, 96), labelMat, { p: { y: .125 }, r: [-Math.PI / 2, 0, 0] }).castShadow = false;
+    record.position.set(0, 2.15, 0);
+    return { g: record, setLabel(track, color) { labelMat.map?.dispose(); labelMat.map = coverTexture(track, color); labelMat.needsUpdate = true; } };
+  }
+  const recs = [makeRecord(), makeRecord()];
+  let cur = 0;
   // tonearm
   const arm = new THREE.Group(); arm.position.set(W / 2 - 8.5, topY, -D / 2 + 9.5); body.add(arm);
   add(arm, new THREE.CylinderGeometry(2.6, 2.9, 1.1, 64), M.alu, { p: { y: .55 } });
@@ -77,12 +82,16 @@ export function build() {
   const rest = new THREE.Group(); rest.position.set(W / 2 - 4.2, topY, -D / 2 + 9.5 + 14); body.add(rest);
   add(rest, new THREE.CylinderGeometry(.35, .35, 3.6, 16), M.chrome, { p: { y: 1.8 } });
   add(rest, new THREE.TorusGeometry(.55, .15, 8, 24, Math.PI), M.rubber, { p: { y: 3.7 }, r: [0, Math.PI / 2, 0] });
-  // buttons, speed knob, light, maker's plate
-  add(body, new THREE.CylinderGeometry(1.1, 1.1, .55, 40), M.alu, { p: { x: -W / 2 + 4.5, y: topY + .25, z: D / 2 - 3.5 } });
-  add(body, new THREE.CylinderGeometry(1.1, 1.1, .55, 40), M.alu, { p: { x: -W / 2 + 7.7, y: topY + .25, z: D / 2 - 3.5 } });
-  add(body, new THREE.CylinderGeometry(1.6, 1.75, 1.6, 48), M.chrome, { p: { x: W / 2 - 4.5, y: topY + .8, z: D / 2 - 4 } });
+  // buttons you can press in focus mode: START·STOP, and the 45 button skips to the next song; the knob goes back
+  const bStart = add(body, new THREE.CylinderGeometry(1.1, 1.1, .55, 40), M.alu, { p: { x: -W / 2 + 4.5, y: topY + .25, z: D / 2 - 3.5 } });
+  const bNext = add(body, new THREE.CylinderGeometry(1.1, 1.1, .55, 40), M.alu, { p: { x: -W / 2 + 7.7, y: topY + .25, z: D / 2 - 3.5 } });
+  const knob = add(body, new THREE.CylinderGeometry(1.6, 1.75, 1.6, 48), M.chrome, { p: { x: W / 2 - 4.5, y: topY + .8, z: D / 2 - 4 } });
+  const legend = canvasTex(512, 64, g => { g.clearRect(0, 0, 512, 64); g.fillStyle = 'rgba(30,20,10,.75)'; g.font = 'bold 26px Arial'; g.fillText('START·STOP', 6, 40); g.fillText('▶▶', 222, 40); });
+  add(body, new THREE.PlaneGeometry(8, 1), new THREE.MeshBasicMaterial({ map: legend, transparent: true }), { p: { x: -W / 2 + 8.4, y: topY + .02, z: D / 2 - 1.7 }, r: [-Math.PI / 2, 0, 0] }).castShadow = false;
   add(body, new THREE.SphereGeometry(.32, 16, 8), M.led, { p: { x: -W / 2 + 12, y: topY + .2, z: D / 2 - 3.5 } });
   add(body, new RoundedBoxGeometry(9, .12, 1.4, 2, .05), M.brass, { p: { x: 4, y: topY + .05, z: D / 2 - 2.6 } });
+  const controls = [pushButton(bStart, 'toggle', 'Start / stop'), pushButton(bNext, 'next', 'Next song'), pushButton(knob, 'prev', 'Previous song', { depth: .18 })];
+  controls.push({ obj: lift, action: 'toggle', label: 'Lift or lower the arm', press() {}, update() {} });
 
   // where the arm points: the needle starts at the outer groove and creeps inward as the song goes on
   const pivot = new THREE.Vector2(arm.position.x, arm.position.z), centre = new THREE.Vector2(PX, PZ);
@@ -93,59 +102,64 @@ export function build() {
   const RPM33 = 33.333 * 2 * Math.PI / 60;
   const S = { armY: { x: ARM_REST, v: 0 }, armX: { x: 0, v: 0 } };
 
-  // the record's path, in the deck's own space: on the mat, just over the spindle, and in your hand at the front
+  // the record's path, in the deck's own space: on the mat, just over the spindle, back to the shelf (left),
+  // and coming from the shelf a little higher and nearer, so the two pass each other
   const baseY = topY + 2.15;
-  const SEAT = [PX, baseY, PZ], HOVER = [PX, baseY + 2.6, PZ], AWAY = [PX - 4, baseY + 11.5, PZ + 19], VIA = [PX - 1, baseY + 8, PZ + 6];
-  let T = -1, T0 = 0, loaded = false, playing = false, omega = 0, songT = 0, wob = 0, next = null;
-  const setLabel = (track, color) => { labelMat.map?.dispose(); labelMat.map = coverTexture(track, color); labelMat.needsUpdate = true; };
-  const inHand = () => { if (record.parent !== body) body.attach(record); };
-  const onMat = () => { record.position.set(...SEAT); record.rotation.set(0, record.rotation.y, 0); platter.attach(record); };
-  const hold = (p, k) => { record.position.set(...p); record.rotation.x = .32 * k; record.rotation.z = -.12 * k; };
+  const SEAT = [PX, baseY, PZ], HOVER = [PX, baseY + 2.6, PZ];
+  const OUT_VIA = [PX - 14, baseY + 6, PZ - 2], ASIDE = [PX - 34, baseY + 10, PZ - 4];
+  const AWAY = [PX - 32, baseY + 14, PZ + 6], IN_VIA = [PX - 12, baseY + 9, PZ + 4];
+  // the arm has to be home before a record can come off: the swap waits for it
+  const P = has => { const p = plan(has); if (!has) return p; const d = .45; return { ...p, out: [p.out[0] + d, p.out[1] + d], in: [p.in[0] + d, p.in[1] + d], seat: [p.seat[0] + d, p.seat[1] + d], end: p.end + d }; };
+  let T = -1, plan_ = null, loaded = false, playing = false, omega = 0, songT = 0, wob = 0, next = null, leaving = null;
+  const inHand = r => { if (r.g.parent !== body) body.attach(r.g); };
+  const onMat = r => { r.g.position.set(...SEAT); r.g.rotation.set(0, r.g.rotation.y, 0); platter.attach(r.g); };
+  const hold = (r, p, k, side = 1) => { r.g.position.set(...p); r.g.rotation.x = .32 * k; r.g.rotation.z = -.14 * k * side; };
 
   return {
-    root, body, view: { yaw: -.55, pitch: .62, zoom: .8 },
+    root, body, view: { yaw: -.55, pitch: .62, zoom: .8 }, controls,
+    seatPoint: new THREE.Vector3(PX, baseY, PZ),
     get humming() { return false; },
     get busy() { return T >= 0; },
-    place(track, color) { setLabel(track, color); record.visible = true; inHand(); onMat(); loaded = true; },
+    get loaded() { return loaded; },
+    place(track, color) { const r = recs[cur]; r.setLabel(track, color); r.g.visible = true; inHand(r); onMat(r); loaded = true; recs[1 - cur].g.visible = false; },
     insert(track, color) {
-      next = { track, color }; playing = false; T = 0;
-      T0 = loaded ? 1.55 : .05;
-      if (!loaded) { setLabel(track, color); record.visible = true; inHand(); hold(AWAY, 1); }
+      playing = false; T = 0;
+      leaving = loaded ? recs[cur] : null;
+      if (leaving) { cur = 1 - cur; inHand(leaving); }
+      next = recs[cur]; next.setLabel(track, color); next.g.visible = true; inHand(next); hold(next, AWAY, 1);
+      next.g.rotation.y = Math.random() * 6; plan_ = P(!!leaving); loaded = false;
     },
-    eject() { if (loaded && T < 0) { next = null; playing = false; T = 0; T0 = 99; } },
+    eject() { if (loaded && T < 0) { playing = false; T = 0; leaving = recs[cur]; inHand(leaving); next = null; plan_ = P(true); loaded = false; } },
     setPlaying(on) { playing = !!on && loaded; },
     update(dt, t, api) {
       if (T >= 0) {
-        const p = T; T += dt;
-        if (loaded && T < T0) {
-          // the arm goes home, the platter slows; the record is lifted up the spindle and taken away
-          if (once(T, p, .55)) inHand();
-          const up = eio(seg(T, .55, .95)), off = ein(seg(T, .95, 1.5));
-          if (T >= .55) hold(off > 0 ? bez(HOVER, VIA, AWAY, off) : lerp3(SEAT, HOVER, up), off);
-          if (T >= 1.5) {
-            loaded = false;
-            if (!next) { record.visible = false; T = -1; } else { setLabel(next.track, next.color); hold(AWAY, 1); }
-          }
-        } else if (T >= T0) {
-          // in from the front, a little tilted; levelled over the spindle; slid down; it settles
-          const carry = eout(seg(T, T0, T0 + .85)), slide = eio(seg(T, T0 + .85, T0 + 1.3));
-          if (T < T0 + 1.3) { record.position.set(...(slide > 0 ? lerp3(HOVER, SEAT, slide) : bez(AWAY, VIA, HOVER, carry))); record.rotation.x = .32 * (1 - carry); record.rotation.z = -.12 * (1 - carry); }
-          if (once(T, p, T0 + 1.3)) { onMat(); wob = 1; songT = 0; api.thud(6); }
-          if (T > T0 + 1.75) { T = -1; loaded = true; api.started(); }
+        const p = T; T += dt; const L = plan_;
+        if (leaving) {
+          const u = within(T, L.out);
+          if (u > 0) hold(leaving, leave(u, SEAT, HOVER, OUT_VIA, ASIDE), Math.min(1, u * 1.6), -1);
+          if (u >= 1) { leaving.g.visible = false; leaving = null; }
         }
+        if (next) {
+          const a = within(T, L.in), d = eio(within(T, L.seat));
+          next.g.visible = T >= L.in[0];
+          if (T < L.seat[1]) hold(next, d > 0 ? lerp3(HOVER, SEAT, d) : arrive(a, AWAY, IN_VIA, HOVER), 1 - eout(a));
+          if (once(T, p, L.seat[1])) { onMat(next); wob = 1; songT = 0; api.thud(6); }
+        }
+        if (T > L.end) { T = -1; loaded = !!next; next = null; if (loaded) api.started(); }
       }
-      if (wob > .001) { wob *= Math.pow(.02, dt); record.rotation.x = Math.sin(t * 26) * .012 * wob; record.rotation.z = Math.cos(t * 24) * .012 * wob; }
+      const rec = recs[cur];
+      if (wob > .001) { wob *= Math.pow(.02, dt); rec.g.rotation.x = Math.sin(t * 26) * .012 * wob; rec.g.rotation.z = Math.cos(t * 24) * .012 * wob; }
       // belt drive: spins up slowly and coasts down
       const spin = playing && T < 0;
       omega += ((spin ? RPM33 : 0) - omega) * Math.min(1, dt * (spin ? 1.1 : .9));
       platter.rotation.y -= omega * dt;
       const armOn = spin && omega > RPM33 * .6;
-      if (armOn) songT = Math.min(1, songT + dt / 200);
       const playAt = ARM_START + (ARM_END - ARM_START) * songT;
-      spring(S.armY, armOn ? playAt : ARM_REST, dt, .45, .95);
+      spring(S.armY, armOn ? playAt : ARM_REST, dt, T >= 0 ? 1.1 : .45, .95);
       spring(S.armX, armOn && Math.abs(S.armY.x - playAt) < .03 ? .055 : -.02, dt, .9, .9);
       swing.rotation.y = S.armY.x; lift.rotation.x = S.armX.x;
       M.led.emissiveIntensity = spin ? 2.2 : 0;
+      controls.forEach(c => c.update(dt));
     },
     setProgress(f) { if (Number.isFinite(f)) songT = Math.max(0, Math.min(1, f)); },
   };

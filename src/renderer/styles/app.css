@@ -78,6 +78,8 @@ body.dark .overlay{background:rgba(0,0,0,.5)}
 #bg-btn,#blur-btn{display:none!important}
 #library .step output{white-space:nowrap}
 #library .ghost{position:fixed;z-index:30;pointer-events:none}
+#library .ghost.into{animation:ghost-into .48s ease-in forwards}
+@keyframes ghost-into{0%,50%{opacity:1}100%{opacity:0}}
 #library .ghost>*,#library .deck .slot>*{position:absolute!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;margin:0!important;transform:none;opacity:1!important}
 #library .deck .slot{transition:opacity .25s}
 #library .deck.has-disc .slot{opacity:1}

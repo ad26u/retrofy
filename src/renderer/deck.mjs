@@ -47,7 +47,9 @@ function realDeck(el, stage) {
     open() {}, close() { el.classList.remove('hot'); }, thud() {},
     setPlaying(on) { stage.setPlaying(!!on); el.classList.toggle('playing', !!on); },
     hasDisc() {},
-    slotRect() { return el.getBoundingClientRect(); },
+    slotRect() { return stage.seatRect?.() || el.getBoundingClientRect(); },
+    // presses on the player's own buttons, keys and lids (focus mode)
+    set onAction(fn) { stage.onAction = fn; },
   };
 }
 
@@ -63,6 +65,7 @@ function drawnDeck(el) {
   };
   const api = {
     realtime: false,
+    set onAction(fn) {},
     get style() { return style; },
     setStyle(name) {
       const next = THEME_OF[name] ? name : 'turntable';

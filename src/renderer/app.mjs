@@ -123,6 +123,13 @@ function setFocus(on) {
   } catch {}
 }
 $('focus-btn').onclick = () => setFocus(!document.body.classList.contains('focus'));
+// In focus mode the 3D player's own buttons, keys, lids and doors work like the bar's buttons.
+deck.onAction = action => {
+  const playing = $('play-btn').title === 'Pause';
+  if (action === 'next') $('p-next').click();
+  else if (action === 'prev') $('p-prev').click();
+  else if (action === 'toggle' || (action === 'play' && !playing) || (action === 'pause' && playing)) $('play-btn').click();
+};
 $('deck').addEventListener('click', () => setFocus(!document.body.classList.contains('focus')));
 $('deck').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFocus(!document.body.classList.contains('focus')); } });
 const listenLog = createListenLog({
