@@ -31,12 +31,16 @@ test('Focus button, F and Escape toggle focus mode; F is ignored while typing', 
   expect(document.body.classList.contains('focus')).toBe(false);
 }, 15000);
 
-test('clicking the player toggles focus mode', async () => {
+test('clicking the player opens focus mode; in focus a click on the player never leaves it by mistake; the leave button does', async () => {
   document.body.classList.remove('focus');
   const deck = document.getElementById('deck');
   expect(deck.getAttribute('role')).toBe('button');
   deck.click();
   expect(document.body.classList.contains('focus')).toBe(true);
   deck.click();
+  expect(document.body.classList.contains('focus')).toBe(true);
+  const leave = document.getElementById('focus-exit');
+  expect(leave.textContent).toMatch(/Esc/);
+  leave.click();
   expect(document.body.classList.contains('focus')).toBe(false);
 });

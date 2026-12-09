@@ -162,14 +162,34 @@ export function createStage(host) {
     if (c.zone) { const z = c.zone(c.obj.worldToLocal(h.point.clone())); return z ? { c, action: z[0], label: z[1] } : null; }
     return { c, action: c.action, label: c.label };
   }
+  // What your hand is over lights up a little, and a small label says what it does.
+  let tip = null, lit = null;
+  const glow = new THREE.Color(0x6ab8ff);
+  function light(obj) {
+    if (lit === obj) return;
+    lit?.traverse(m => { if (m.isMesh && m.userData.base) m.material = m.userData.base; });
+    lit = obj;
+    obj?.traverse(m => {
+      if (!m.isMesh || !m.material?.emissive) return;
+      if (!m.userData.base) { m.userData.base = m.material; m.userData.lit = m.material.clone(); m.userData.lit.emissive = glow; m.userData.lit.emissiveIntensity = .5; m.userData.lit.emissiveMap = null; }
+      m.material = m.userData.lit;
+    });
+  }
+  function showTip(h, e) {
+    if (!tip) { tip = document.createElement('div'); tip.className = 'gl-tip'; document.body.appendChild(tip); }
+    tip.classList.toggle('on', !!h);
+    if (h) { tip.textContent = h.label; tip.style.left = `${e.clientX + 16}px`; tip.style.top = `${e.clientY + 18}px`; }
+  }
   canvas.addEventListener('pointermove', e => {
     const h = hit(e);
     hover = h;
     canvas.style.cursor = h ? 'pointer' : '';
-    canvas.title = h ? h.label : '';
+    light(h?.c.obj || null); showTip(h, e);
     if (h) wake();
   });
-  canvas.addEventListener('pointerleave', () => { hover = null; canvas.style.cursor = ''; canvas.title = ''; });
+  const leaveHand = () => { hover = null; canvas.style.cursor = ''; light(null); showTip(null); };
+  canvas.addEventListener('pointerleave', leaveHand);
+  new MutationObserver(() => { if (!inFocus()) leaveHand(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   canvas.addEventListener('click', e => {
     const h = hit(e);
     if (!h || !dev) return;

@@ -195,3 +195,13 @@ body.focus #lyrics .lyr-note{display:block;position:absolute;left:0;bottom:4px;f
 body.focus #wallart .print{opacity:0}
 body.focus #wallart .wash{opacity:calc(var(--wash,.26) * 1.6)}
 @media (prefers-reduced-motion:reduce){#wallart .layer,#wallart .print{transition:opacity .4s}}
+/* Focus mode: a calm way out, always in the same corner */
+.focus-exit{position:fixed;top:18px;right:22px;z-index:40;height:34px;padding:0 14px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);
+  background:color-mix(in srgb,var(--glass,#fff) 55%,transparent);backdrop-filter:blur(10px);color:inherit;font:600 13px Inter,sans-serif;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .4s}
+body.focus .focus-exit{opacity:.6;pointer-events:auto}
+body.focus .focus-exit:hover,body.focus .focus-exit:focus-visible{opacity:1}
+/* While focus mode glides in or out, only the player, its controls and the words take part (cheap and smooth) */
+html.vt-light{view-transition-name:none}
+html.vt-light::view-transition-group(*){animation-duration:.5s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+.gl-tip{position:fixed;z-index:60;pointer-events:none;padding:5px 10px;border-radius:8px;background:rgba(20,20,24,.82);color:#fff;font:600 12px Inter,sans-serif;white-space:nowrap;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s}
+.gl-tip.on{opacity:1;transform:none}

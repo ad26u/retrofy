@@ -55,7 +55,8 @@ function softly(change) {
   try {
     const vt = document.startViewTransition(change);
     vt.ready?.catch(() => {}); vt.finished?.catch(() => {}); vt.updateCallbackDone?.catch(() => {});
-  } catch { change(); }
+    return vt.finished?.catch(() => {}) || Promise.resolve();
+  } catch { change(); return Promise.resolve(); }
 }
 let dig = null;
 function applyTheme(name) {
@@ -112,15 +113,33 @@ wireBackgroundButton();
 
 let shelf = null;
 
+// Going full screen resizes the window (and on big screens changes the page zoom), so the glide waits for that
+// to settle on the way in, and leaves full screen only after it has finished on the way out. Only the player,
+// its controls and the words move in the transition; everything else just fades, which keeps it smooth.
+const settled = () => new Promise(res => {
+  const done = () => requestAnimationFrame(() => requestAnimationFrame(res));
+  document.addEventListener('fullscreenchange', done, { once: true });
+  setTimeout(res, 450);
+});
+function glide(on) {
+  const change = () => document.body.classList.toggle('focus', on);
+  if (!document.startViewTransition) { change(); return Promise.resolve(); }
+  document.documentElement.classList.add('vt-light');
+  return softly(change).then(() => document.documentElement.classList.remove('vt-light'));
+}
 function setFocus(on) {
-  // The player glides to the middle of the room (and back) instead of jumping.
-  if (document.startViewTransition) softly(() => document.body.classList.toggle('focus', on));
-  else document.body.classList.toggle('focus', on);
+  if (document.body.classList.contains('focus') === on) return;
   $('focus-btn').setAttribute('aria-pressed', String(on));
-  try {
-    if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch?.(() => {});
-    if (!on && document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
-  } catch {}
+  const fs = document.documentElement.requestFullscreen && document.exitFullscreen;
+  if (on) {
+    if (fs && !document.fullscreenElement) {
+      const ready = settled();
+      try { document.documentElement.requestFullscreen().catch(() => {}); } catch {}
+      ready.then(() => glide(true));
+    } else glide(true);
+  } else {
+    glide(false).then(() => { try { if (fs && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch {} });
+  }
 }
 $('focus-btn').onclick = () => setFocus(!document.body.classList.contains('focus'));
 // In focus mode the 3D player's own buttons, keys, lids and doors work like the bar's buttons.
@@ -130,8 +149,10 @@ deck.onAction = action => {
   else if (action === 'prev') $('p-prev').click();
   else if (action === 'toggle' || (action === 'play' && !playing) || (action === 'pause' && playing)) $('play-btn').click();
 };
-$('deck').addEventListener('click', () => setFocus(!document.body.classList.contains('focus')));
-$('deck').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFocus(!document.body.classList.contains('focus')); } });
+// The player opens focus mode; once in focus, clicks on it are for its own buttons and never leave by mistake.
+$('deck').addEventListener('click', () => setFocus(true));
+$('deck').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFocus(true); } });
+$('focus-exit').onclick = () => setFocus(false);
 const listenLog = createListenLog({
   load: () => { try { return JSON.parse(localStorage.getItem('aero.history')); } catch { return null; } },
   save: d => { try { localStorage.setItem('aero.history', JSON.stringify(d)); } catch {} },
