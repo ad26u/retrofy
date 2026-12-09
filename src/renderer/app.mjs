@@ -13,6 +13,7 @@ import { deck } from './deckController.mjs';
 import { devicesFor } from './deck.mjs';
 import { eraOf, ERA } from './eras.mjs';
 import { startMotes } from './motes.mjs';
+import { attachLife } from './deviceLife.mjs';
 import { createDig } from './digView.mjs';
 import { nextTheme, THEMES, THEME_NAMES } from './theme.mjs';
 import { sfx, playSound } from './sounds.mjs';
@@ -91,6 +92,7 @@ setHooks({
   onDrop: i => activate(i, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost(), fromDrop: true }),
   onActivate: i => activate(i, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost() }),
 });
+attachLife($('deck'), $('library'));
 startMotes($('motes'), { visible: () => $('library').classList.contains('on') });
 dig = createDig({
   shelf: () => stackApi(),

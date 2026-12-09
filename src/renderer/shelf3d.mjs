@@ -190,7 +190,7 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
     land(g, from, to, hot ? 480 : 560).then(() => {
       dragI = -1; locked = false; wake();
       deckEl.classList.remove('flying');
-      if (hot) h.onDrop(p.i);
+      if (hot) { deck.thud?.(); h.onDrop(p.i); }
     });
   }
   scene.addEventListener('pointerup', endDrag);

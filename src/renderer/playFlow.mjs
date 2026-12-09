@@ -25,6 +25,7 @@ async function run({ source, picked, tracks, flyIndex = null, onPlaying, onAuthL
   const started = Date.now();
   const r = await aero.player.play(source, track, tracks);
   await flight;
+  if (flyIndex != null) deck.thud();
   await new Promise(res => setTimeout(res, Math.max(0, MIN_FLOW_MS - (Date.now() - started))));
   try {
     deck.close();

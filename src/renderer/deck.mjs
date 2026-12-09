@@ -13,6 +13,7 @@ const THEME_OF = Object.fromEntries(Object.entries(THEME_DEVICES).map(([t, [d]])
 export function createDeck(el) {
   let style = null;
   let track = null;
+  let thudT = 0;
   const slot = () => el.querySelector('.slot');
   const fill = () => {
     const s = slot();
@@ -26,7 +27,7 @@ export function createDeck(el) {
       if (next === style) return;
       style = next;
       el.className = `deck dev-${style}`;
-      el.innerHTML = deviceHTML(style);
+      el.innerHTML = `<div class="dshadow"></div><div class="dev3d">${deviceHTML(style)}</div>`;
       el.setAttribute('aria-label', `${DEVICE_NAMES[style]} · drop a song here to play it`);
       fill();
     },
@@ -37,6 +38,14 @@ export function createDeck(el) {
     open() { el.classList.add('open'); el.classList.remove('playing'); },
     close() { el.classList.remove('open', 'hot', 'flying', 'flown'); },
     setPlaying(on) { el.classList.toggle('playing', !!on && !el.classList.contains('open')); },
+    // Something landed in it: it gives a little under the weight and settles.
+    thud() {
+      el.classList.remove('thud');
+      void el.offsetWidth;
+      el.classList.add('thud');
+      clearTimeout(thudT);
+      thudT = setTimeout(() => el.classList.remove('thud'), 650);
+    },
     hasDisc(on) { el.classList.toggle('has-disc', !!on); },
     slotRect() { const s = slot(); return s ? s.getBoundingClientRect() : el.getBoundingClientRect(); },
   };

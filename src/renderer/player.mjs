@@ -95,6 +95,7 @@ window.addEventListener('resize', () => { if (lastIdx !== null) markLyrics($('ly
 function setFill(frac) {
   $('p-prog-fill').style.clipPath = `inset(0 ${((1 - frac) * 100).toFixed(3)}% 0 0)`;
   deck.setProgress(frac);
+  $('p-prog').style.setProperty('--p', Math.max(0, Math.min(1, frac)).toFixed(4));
 }
 
 let lastPosText = '';
