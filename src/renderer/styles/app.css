@@ -180,3 +180,18 @@ body.focus #lyrics .lyr-note{display:block;position:absolute;left:0;bottom:4px;f
 
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* The playing song's cover on the wall behind the shelf: a print the shelf partly hides, and a wash of its colours */
+#wallart{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#wallart .layer{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}
+#wallart .layer.on{opacity:1}
+#wallart .wash{position:absolute;inset:-15%;background:var(--art) center/cover;filter:blur(80px) saturate(1.5);opacity:var(--wash,.26);mix-blend-mode:var(--wash-blend,soft-light);transition:opacity .8s}
+#wallart .print{position:absolute;left:var(--print-x,27%);top:var(--print-top,58px);width:var(--print-size,min(30vw,46vh));aspect-ratio:1;background:var(--art) center/cover;border-radius:var(--print-r,3px);
+  box-shadow:var(--print-frame,0 0 0 0 transparent),0 34px 60px -22px rgba(0,0,0,.5),0 10px 22px -12px rgba(0,0,0,.35);
+  transform:translateX(-50%) rotate(var(--print-rot,0deg)) scale(1.05);filter:blur(5px);
+  transition:transform 1.6s cubic-bezier(.2,.75,.2,1),filter 1.4s ease,opacity .8s}
+#wallart .layer.on .print{transform:translateX(-50%) rotate(var(--print-rot,0deg)) scale(1);filter:var(--print-filter,none)}
+#wallart .print::before,#wallart .print::after{content:"";position:absolute;pointer-events:none}
+body.focus #wallart .print{opacity:0}
+body.focus #wallart .wash{opacity:calc(var(--wash,.26) * 1.6)}
+@media (prefers-reduced-motion:reduce){#wallart .layer,#wallart .print{transition:opacity .4s}}

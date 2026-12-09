@@ -68,3 +68,35 @@ test('if the big window was closed, expanding opens it again', () => {
   expect(made).toHaveLength(3);
   expect(made[2].shown).toBe(true);
 });
+
+test('on a big screen everything grows with the window (2K, 4K), and on a laptop it stays as designed', () => {
+  const { uiZoom } = require('../../src/main/windows');
+  expect(uiZoom(1280, 800)).toBe(1);
+  expect(uiZoom(1024, 680)).toBe(1);              // never smaller than designed
+  expect(uiZoom(2560, 1392)).toBe(1.65);          // a 2K screen, window filling it
+  expect(uiZoom(3840, 2100)).toBe(2);             // capped
+  expect(uiZoom(2560, 800)).toBe(1);              // a wide, short window: height decides
+});
+
+test('the main window applies that zoom when it loads and whenever it is resized, and opens larger on a big screen', () => {
+  const zooms = [];
+  const made = [];
+  const BrowserWindow = function (opts) {
+    const w = { opts, handlers: {}, wc: {}, size: [opts.width, opts.height],
+      setMenuBarVisibility() {}, loadFile() {}, on(ev, fn) { this.handlers[ev] = fn; }, getContentSize() { return this.size; },
+      webContents: { on(ev, fn) { w.wc[ev] = fn; }, setZoomFactor(f) { zooms.push(f); }, setWindowOpenHandler() {} } };
+    made.push(w); return w;
+  };
+  const wm = createWindowManager({
+    BrowserWindow, preload: '/p.js', rendererDir: '/r',
+    screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 2560, height: 1392 } }) },
+    settings: { getMiniPos: () => null, setMiniPos() {} },
+  });
+  const main = wm.createMain();
+  expect(main.opts.width).toBeGreaterThan(1280);
+  main.wc['did-finish-load']();
+  main.size = [2560, 1392]; main.handlers.resize();
+  expect(zooms.at(-1)).toBe(1.65);
+  main.size = [1300, 820]; main.handlers.resize();
+  expect(zooms.at(-1)).toBe(1);
+});

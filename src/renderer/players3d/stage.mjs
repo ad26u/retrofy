@@ -53,7 +53,7 @@ export function createStage(host) {
   const S = { sag: { x: 0, v: 0 }, yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, face: { x: -1, v: 0 } };
   const cache = new Map();                 // style -> Promise<player>
   let dev = null, style = null, want = false, waiters = [], pending = null, frameFit = null, raf = 0, last = 0, lastBusy = 0, skip = 0;
-  let onAction = () => {}, hover = null;
+  let onAction = () => {}, hover = null, dpr = window.devicePixelRatio;
   const inFocus = () => document.body.classList.contains('focus');
   const api = {
     thud(k = 4) { S.sag.v -= k; },
@@ -115,6 +115,7 @@ export function createStage(host) {
     if (document.hidden) { last = 0; return; }   // resumes on visibilitychange
     if (window.__retrofyHold) { raf = requestAnimationFrame(tick); return; }   // frame-by-frame checks drive it with advance()
     const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60; last = now;
+    if (window.devicePixelRatio !== dpr) { dpr = window.devicePixelRatio; size(); }   // the page zoom changed (big screens)
     const t = now / 1000;
     const dark = document.body.classList.contains('dark');
     key.intensity = dark ? 1.4 : 2.4; scene.environmentIntensity = (dark ? .5 : .9) * (dev?.view.env || 1);

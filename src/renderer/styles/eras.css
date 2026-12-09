@@ -738,3 +738,21 @@ body[data-theme] #library .deck.gl::before,body[data-theme] #library .deck.gl::a
 body[data-theme] #library .deck.gl .gl3d{position:absolute;inset:0;width:100%;height:100%;display:block}
 body[data-theme] #library .deck.gl.hot .gl3d{filter:drop-shadow(0 0 18px color-mix(in srgb,var(--accent,#fff) 55%,transparent))}
 body.focus[data-theme] #library .dock .deck.gl{transform:translate(-50%,-50%) scale(1.5)}
+
+/* Each era hangs the playing song's cover its own way */
+body[data-theme="vinyls"] #wallart{--print-frame:0 0 0 9px #6b4527,0 0 0 11px #3d2716;--print-filter:sepia(.14) contrast(.96);--print-rot:-1.2deg;--wash:.3}
+body[data-theme="vinyls"] #wallart .print::after{inset:0;background:radial-gradient(ellipse at 30% 20%,rgba(255,230,180,.25),transparent 60%)}
+body[data-theme="y2k"] #wallart{--print-r:14px;--print-rot:2.5deg;--wash:.22;--wash-blend:screen}
+body[data-theme="y2k"] #wallart .print{border:5px solid transparent;background:var(--art) center/cover padding-box,linear-gradient(120deg,#ff9be6,#9bd7ff,#d6ff9b,#ffd29b,#c79bff) border-box}
+body[data-theme="y2k"] #wallart .print::after{inset:-5px;border-radius:16px;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.45) 45%,transparent 60%);mix-blend-mode:screen}
+body[data-theme="aero"] #wallart{--print-r:18px;--wash:.3}
+body[data-theme="aero"] #wallart .print{outline:1px solid rgba(255,255,255,.7);outline-offset:-1px}
+body[data-theme="aero"] #wallart .print::after{inset:0;border-radius:inherit;background:linear-gradient(165deg,rgba(255,255,255,.6),rgba(255,255,255,.12) 42%,transparent 43%)}
+body[data-theme="tokyo"] #wallart{--wash:.3;--print-filter:saturate(.9)}
+body[data-theme="tokyo"] #wallart .print{border:14px solid #f3eee2;border-bottom-width:30px;border-radius:2px}
+body[data-theme="tokyo"] #wallart .print::before,body[data-theme="tokyo"] #wallart .print::after{left:-26px;right:-26px;height:9px;border-radius:5px;background:linear-gradient(180deg,#8a6a48,#4e3723);box-shadow:0 2px 4px rgba(0,0,0,.3)}
+body[data-theme="tokyo"] #wallart .print::before{top:-20px}
+body[data-theme="tokyo"] #wallart .print::after{bottom:-36px}
+body[data-theme="ipod"] #wallart{--print-r:6px;--wash:.34;--wash-blend:overlay}
+body.dark[data-theme="ipod"] #wallart,body.dark[data-theme="y2k"] #wallart{--wash-blend:screen;--wash:.28}
+body.dark #wallart .print{filter:brightness(.86)}

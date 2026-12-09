@@ -1,3 +1,4 @@
+import { wall } from './wallArt.mjs';
 import { $, isErr, aeroMessage } from './ui.mjs';
 import { formatTime, reconcileSample, displayProgress } from './progress.mjs';
 import { now, refreshLibraryBackground } from './bgController.mjs';
@@ -43,7 +44,7 @@ function render(st) {
     $('now-label').textContent = 'Nothing playing';
     const era = eraOf(document.body.dataset.theme);
     $('np-title').textContent = era.empty; $('np-artist').textContent = era.hint;
-    deckUri = null; stackApi()?.markPlaying?.(null); deck.setTrack(null); deck.setPlaying(false); deck.setLcd('Retrofy');
+    deckUri = null; stackApi()?.markPlaying?.(null); deck.setTrack(null); wall().set(null); deck.setPlaying(false); deck.setLcd('Retrofy');
     $('p-pos').textContent = '0:00'; $('p-dur').textContent = '0:00';
     setFill(0);
     sample = null;
@@ -52,7 +53,7 @@ function render(st) {
   }
   $('now-label').textContent = `Now playing · ${st.track.name} — ${st.track.artists}`;
   $('np-title').textContent = st.track.name; $('np-artist').textContent = st.track.artists;
-  if (st.track.uri !== deckUri) { deckUri = st.track.uri; deck.setTrack(st.track); stackApi()?.markPlaying?.(deckUri); }
+  if (st.track.uri !== deckUri) { deckUri = st.track.uri; deck.setTrack(st.track); stackApi()?.markPlaying?.(deckUri); wall().set(st.track.imageUrl); }
   deck.setPlaying(!!st.isPlaying);
   deck.setLcd(`${st.isPlaying ? '▶' : '❚❚'} ${st.track.name} — ${st.track.artists}`);
   $('p-dur').textContent = formatTime(st.durationMs);
