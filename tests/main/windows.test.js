@@ -30,7 +30,7 @@ test('mini player: small, frameless, always on top, opens bottom-right and hides
   const mini = made[1];
   expect(mini.opts).toMatchObject({ frame: false, resizable: false, transparent: true });
   expect(mini.opts.width).toBeLessThanOrEqual(400);
-  expect(mini.loaded).toBe('/r/mini.html');
+  expect(mini.loaded.replace(/\\/g, '/')).toBe('/r/mini.html');   // Windows paths use backslashes
   expect(mini.top[0]).toBe(true);
   expect(mini.pos[0] + mini.opts.width).toBeLessThanOrEqual(1440);
   expect(mini.pos[0]).toBeGreaterThan(1000);
