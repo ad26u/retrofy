@@ -761,3 +761,6 @@ body.dark #wallart .print{filter:brightness(.86)}
 body[data-theme] #library .rec :is(.f,.bk,.pl,.sd) > i{will-change:opacity}
 /* Faces that can't be seen once an item stands turned on the shelf are not drawn at all */
 body[data-theme] #library .rec.on-r .face.sd.l,body[data-theme] #library .rec.on-l .face.sd.r,body[data-theme] #library .rec:is(.on-r,.on-l) .face.bk{display:none}
+
+/* Vinyls: no wooden back panel behind the records: the room's wall (and the cover on it) shows through. */
+body[data-theme="vinyls"] #library .slab.back{display:none}
