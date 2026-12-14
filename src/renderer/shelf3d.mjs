@@ -50,9 +50,13 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
     for (const [i, el] of els) {
       const p = shelfPose(i - S.f.x, f);
       el.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,${p.z.toFixed(1)}px) rotateY(${p.ry.toFixed(2)}deg)`;
-      el.style.setProperty('--pull', i === dragI ? '0' : p.pull.toFixed(3));
-      el.style.setProperty('--sh', p.shade.toFixed(3));
-      el.style.setProperty('--gl', (gl0 + p.pull * gl1).toFixed(3));
+      // Only touch what changed: a changed variable makes the browser redo that item's style (and for the gloss,
+      // repaint it), which across a whole shelf on a big screen is what made scrolling stutter.
+      const v = el._v || (el._v = {});
+      const pull = i === dragI ? '0' : p.pull.toFixed(2), sh = p.shade.toFixed(2), gl = (gl0 + p.pull * gl1).toFixed(2);
+      if (v.pull !== pull) el.style.setProperty('--pull', v.pull = pull);
+      if (v.sh !== sh) el.style.setProperty('--sh', v.sh = sh);
+      if (v.gl !== gl) el.style.setProperty('--gl', v.gl = gl);
       el.classList.toggle('front', p.pull > 0.5);
       el.classList.toggle('lifted', i === dragI);
     }

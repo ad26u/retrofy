@@ -756,3 +756,6 @@ body[data-theme="tokyo"] #wallart .print::after{bottom:-36px}
 body[data-theme="ipod"] #wallart{--print-r:6px;--wash:.34;--wash-blend:overlay}
 body.dark[data-theme="ipod"] #wallart,body.dark[data-theme="y2k"] #wallart{--wash-blend:screen;--wash:.28}
 body.dark #wallart .print{filter:brightness(.86)}
+
+/* The shade over each face changes as the shelf moves: give it its own layer so only its opacity changes (no repaint) */
+body[data-theme] #library .rec :is(.f,.bk,.pl,.sd) > i{will-change:opacity}
