@@ -254,9 +254,12 @@ body.has-crates #lyrics{width:min(330px,26vw)}
 #vol.fixed{cursor:not-allowed}#vol.fixed .knob-gl{opacity:.5;filter:grayscale(1)}
 body.focus #library #crates,body.focus #library #vol,#library.dim #crates,#library.dim #vol{opacity:0;pointer-events:none}
 @media (max-width:1100px){#library #crates,#library #vol{display:none}}
-/* Songs put on the shelf from a crate fly up out of it and line up, the front one first. Individual
-   translate/rotate/scale add to the transform the shelf sets on each item, so each lands on its own spot. */
-#library #recs .rec.deal{animation:recDeal .5s cubic-bezier(.2,.9,.28,1.12) both}
+/* Songs put on the shelf from a crate slide in along the shelf from its left end, a quick row of them,
+   each easing in, nudging a touch past its spot and settling back, turned a little the way it travels.
+   The individual translate/rotate add to the transform the shelf sets, so each lands on its own spot. */
+@property --tilt{syntax:"<angle>";inherits:false;initial-value:0deg}
+#library #recs .rec.deal{animation:recDeal .58s both}
 @keyframes recDeal{
-  from{translate:var(--dx,-420px) var(--dy,360px) 140px;rotate:1 0 0 -60deg;scale:.35}
-  to{translate:0 0 0;rotate:1 0 0 0deg;scale:1}}
+  0%{translate:var(--dx,-900px) -4px 0;--tilt:-7deg;animation-timing-function:cubic-bezier(.25,.6,.35,1)}
+  72%{translate:8px 0 0;--tilt:2deg;animation-timing-function:cubic-bezier(.4,0,.3,1)}
+  100%{translate:0 0 0;--tilt:0deg}}

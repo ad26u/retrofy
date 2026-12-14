@@ -159,7 +159,7 @@ setHooks({
   onActivate: i => activate(i, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost() }),
   onSources: (list, id) => crates.setSources(list, id),
   onTracks: (id, t) => crates.know(id, t),
-  onDeal: n => { for (let k = 0; k < Math.min(n, 7); k++) setTimeout(() => playSound('select'), 120 + k * 45); },   // a quick riffle as they land
+  onDeal: n => { for (let k = 0; k < Math.min(n, 8); k++) setTimeout(() => playSound('select'), 330 + k * 38); },   // a soft tick as each one lands
   onSourceChange: s => { if (s.kind !== 'search') crates.setActive(s.id); },
 });
 attachLife($('deck'), $('library'));

@@ -64,7 +64,7 @@ async function loadSource(source, { from = null } = {}) {
   if (source.kind !== 'search') hooks.onTracks(source.id, r.tracks);
   showEmpty(r.tracks.length ? '' : source.kind === 'search' ? 'No songs found' : 'This playlist is empty');
   stack.setItems(state.tracks);
-  if (from) hooks.onDeal(stack.deal(from));
+  if (from) hooks.onDeal(stack.deal());
 }
 
 async function loadMore() {

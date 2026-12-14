@@ -49,7 +49,7 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
     const f = feel(), gl0 = theme === 'vinyls' ? 0.06 : 0.1, gl1 = theme === 'vinyls' ? 0.16 : 0.2;
     for (const [i, el] of els) {
       const p = shelfPose(i - S.f.x, f);
-      el.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,${p.z.toFixed(1)}px) rotateY(${p.ry.toFixed(2)}deg)`;
+      el.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,${p.z.toFixed(1)}px) rotateY(${p.ry.toFixed(2)}deg) rotateY(var(--tilt,0deg))`;   // --tilt: the turn while it slides in
       // Only touch what changed: a changed variable makes the browser redo that item's style (and for the gloss,
       // repaint it), which across a whole shelf on a big screen is what made scrolling stutter.
       const v = el._v || (el._v = {});
@@ -249,25 +249,22 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
       if (count()) h.onSelect(selectedIdx);
     },
     select(i) { setTarget(Math.round(i)); },
-    // Songs just put on the shelf from a crate: they fly up from where the crate was (a point on screen)
-    // and line up quickly, the front one first, then outward.
-    deal(from, { stagger = 45, settle = 650 } = {}) {
-      if (reduceMotion() || !from) return 0;
-      const front = els.get(Math.round(S.f.x));
-      const r = front?.getBoundingClientRect();
-      const k = scale || 1;
-      const dx = r && r.width ? (from.x - (r.left + r.width / 2)) / k : -420, dy = r && r.height ? (from.y - (r.top + r.height / 2)) / k : 360;
-      let last = 0;
-      for (const [i, el] of els) {
-        const d = Math.round(Math.abs(i - S.f.x)) * stagger;
-        last = Math.max(last, d);
-        el.style.setProperty('--dx', `${dx.toFixed(0)}px`); el.style.setProperty('--dy', `${dy.toFixed(0)}px`);
-        el.style.animationDelay = `${d}ms`;
+    // Songs just put on the shelf from a crate slide in along the shelf from its left end and line up:
+    // the far end fills first and the one in front comes last, so none of them crosses another, the
+    // shelf board or the middle of the screen.
+    deal({ stagger = 38, settle = 700 } = {}) {
+      if (reduceMotion() || !els.size) return 0;
+      const f = feel(), k = scale || 1;
+      const left = (window.innerWidth || 1280) / 2 / k + 260;     // just past the left edge of the window
+      const order = [...els].map(([i, el]) => ({ el, x: shelfPose(i - S.f.x, f).x })).sort((a, b) => b.x - a.x);
+      order.forEach(({ el, x }, n) => {
+        el.style.setProperty('--dx', `${(-(x + left)).toFixed(0)}px`);
+        el.style.animationDelay = `${n * stagger}ms`;
         el.classList.remove('deal'); void el.offsetWidth; el.classList.add('deal');
-      }
+      });
       clearTimeout(api._dealT);
       if (globalThis.__retrofyHold) return els.size;      // frame-by-frame checks keep it for stepping
-      api._dealT = setTimeout(() => els.forEach(el => { el.classList.remove('deal'); el.style.animationDelay = ''; }), last + settle);
+      api._dealT = setTimeout(() => els.forEach(el => { el.classList.remove('deal'); el.style.animationDelay = ''; }), (order.length - 1) * stagger + settle);
       return els.size;
     },
     relayout() { theme = document.body.dataset.theme; els.forEach(el => el.remove()); els.clear(); fit(); sync(); layout(); wake(); },
