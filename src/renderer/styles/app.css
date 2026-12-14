@@ -255,11 +255,10 @@ body.has-crates #lyrics{width:min(330px,26vw)}
 body.focus #library #crates,body.focus #library #vol,#library.dim #crates,#library.dim #vol{opacity:0;pointer-events:none}
 @media (max-width:1100px){#library #crates,#library #vol{display:none}}
 /* Songs put on the shelf from a crate slide in along the shelf from its left end, a quick row of them,
-   each easing in, nudging a touch past its spot and settling back, turned a little the way it travels.
-   The individual translate/rotate add to the transform the shelf sets, so each lands on its own spot. */
-@property --tilt{syntax:"<angle>";inherits:false;initial-value:0deg}
-#library #recs .rec.deal{animation:recDeal .58s both}
-@keyframes recDeal{
-  0%{translate:var(--dx,-900px) -4px 0;--tilt:-7deg;animation-timing-function:cubic-bezier(.25,.6,.35,1)}
-  72%{translate:8px 0 0;--tilt:2deg;animation-timing-function:cubic-bezier(.4,0,.3,1)}
-  100%{translate:0 0 0;--tilt:0deg}}
+   blurred while they move fast and sharp as they settle. Only translate and filter move, so the
+   compositor runs it. The translate adds to the transform the shelf sets, so each lands on its own spot;
+   the blur goes on each face (a flat plane), so the item keeps its 3D shape while it moves. */
+#library #recs .rec.deal{animation:recDeal .34s cubic-bezier(.16,1,.3,1) both}
+#library #recs .rec.deal :is(.face,.media>*){animation:recBlur .34s cubic-bezier(.16,1,.3,1) both;animation-delay:inherit}
+@keyframes recDeal{from{translate:var(--dx,-900px) 0 0}to{translate:0 0 0}}
+@keyframes recBlur{from{filter:blur(8px)}45%{filter:blur(2px)}to{filter:blur(0)}}
