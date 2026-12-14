@@ -52,7 +52,8 @@
     <label class="pill"><span class="pill-k" id="source-k">Crate</span><select id="source-select" aria-label="Which songs to put on the shelf"></select></label>
     <label class="pill"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search-input" placeholder="Search songs" spellcheck="false" aria-label="Search songs"></label>
     <div class="tools">
-      <div class="tool" id="theme-btn" role="button" tabindex="0" title="Change the era (T)">Theme: Vinyls</div>
+      <div class="tool" id="theme-btn" role="button" tabindex="0" aria-haspopup="menu" aria-expanded="false" title="Pick an era (T for the next one)">Theme: Vinyls</div>
+      <div id="theme-menu" class="theme-menu" role="menu" aria-label="Eras" hidden></div>
       <div class="tool" id="dark-btn" role="button" tabindex="0" aria-pressed="false" title="Dark mode (D)">☀ Light</div>
       <div class="tool" id="stats-btn" role="button" tabindex="0" title="What you listened to (S)">Listened</div>
       <div class="tool" id="lyrics-btn" role="button" tabindex="0" title="Show or hide lyrics">Lyrics: On</div>

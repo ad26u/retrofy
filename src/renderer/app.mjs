@@ -74,7 +74,32 @@ function applyTheme(name) {
   try { localStorage.setItem('aero.theme', t); } catch {}
 }
 applyTheme((() => { try { return localStorage.getItem('aero.theme'); } catch { return null; } })());
-$('theme-btn').onclick = () => { applyTheme(nextTheme(document.body.dataset.theme)); playSound('button'); };
+// The era button opens a list of every era to pick from directly; T still steps to the next one.
+const ERA_LINE = { vinyls: 'Records · turntable', y2k: 'Tapes · tape deck', aero: 'CDs · portable player', tokyo: 'MiniDiscs · MD deck', ipod: 'Albums · speaker dock' };
+const themeMenu = $('theme-menu');
+themeMenu.innerHTML = THEMES.map(t => `<button type="button" role="menuitemradio" data-theme="${t}" aria-checked="false"><i class="sw sw-${t}"></i><b>${THEME_NAMES[t]}</b><small>${ERA_LINE[t] || ''}</small></button>`).join('');
+function openThemes(on) {
+  themeMenu.hidden = !on;
+  $('theme-btn').setAttribute('aria-expanded', String(on));
+  if (!on) return;
+  const r = $('theme-btn').getBoundingClientRect();
+  themeMenu.style.left = `${Math.round(r.left)}px`; themeMenu.style.top = `${Math.round(r.bottom + 8)}px`;
+  themeMenu.querySelectorAll('[role="menuitemradio"]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.theme === document.body.dataset.theme)));
+  (themeMenu.querySelector('[aria-checked="true"]') || themeMenu.firstElementChild)?.focus?.();
+}
+$('theme-btn').onclick = e => { e.stopPropagation(); openThemes(themeMenu.hidden); playSound('button'); };
+themeMenu.addEventListener('click', e => {
+  e.stopPropagation();
+  const b = e.target.closest('[data-theme]');
+  if (!b) return;
+  openThemes(false);
+  applyTheme(b.dataset.theme); playSound('button'); $('theme-btn').focus?.();
+});
+themeMenu.addEventListener('keydown', e => {
+  const items = [...themeMenu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+});
+document.addEventListener('click', () => { if (!themeMenu.hidden) openThemes(false); });
 
 function applySound(on) {
   sfx.enabled = on;
@@ -177,6 +202,7 @@ function press(id) {
 }
 const typing = el => el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !themeMenu.hidden) { openThemes(false); $('theme-btn').focus?.(); return; }
   if (e.key === 'Escape' && stats.isOpen) { stats.close(); return; }
   if (e.key === 'Escape' && document.body.classList.contains('focus')) { setFocus(false); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || !$('library').classList.contains('on')) return;
@@ -197,7 +223,7 @@ document.addEventListener('keydown', e => {
     case 'p': case 'P': press('p-prev'); break;
     case 'g': case 'G': dig.dig(); break;
     case 'Enter': if (onButton || !st) return; e.preventDefault(); activate(st.selected, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost() }); break;
-    case 't': case 'T': $('theme-btn').click(); break;
+    case 't': case 'T': applyTheme(nextTheme(document.body.dataset.theme)); playSound('button'); break;
     case 'd': case 'D': $('dark-btn').click(); break;
     case 's': case 'S': stats.toggle(); break;
     case 'm': case 'M': $('mini-btn').click(); break;
