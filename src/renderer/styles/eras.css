@@ -760,4 +760,4 @@ body.dark #wallart .print{filter:brightness(.86)}
 /* The shade over each face changes as the shelf moves: give it its own layer so only its opacity changes (no repaint) */
 body[data-theme] #library .rec :is(.f,.bk,.pl,.sd) > i{will-change:opacity}
 /* Faces that can't be seen once an item stands turned on the shelf are not drawn at all */
-body[data-theme] #library .rec.on-r .face.sd.r,body[data-theme] #library .rec.on-l .face.sd.l,body[data-theme] #library .rec:is(.on-r,.on-l) .face.bk{display:none}
+body[data-theme] #library .rec.on-r .face.sd.l,body[data-theme] #library .rec.on-l .face.sd.r,body[data-theme] #library .rec:is(.on-r,.on-l) .face.bk{display:none}

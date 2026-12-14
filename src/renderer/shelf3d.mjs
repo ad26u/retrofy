@@ -57,7 +57,7 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
       if (v.pull !== pull) el.style.setProperty('--pull', v.pull = pull);
       if (v.sh !== sh) el.style.setProperty('--sh', v.sh = sh);
       if (v.gl !== gl) el.style.setProperty('--gl', v.gl = gl);
-      // An item turned to the right shows you its left side, and the other way round; its far side and its back
+      // An item to the right of the front one is turned so its right side faces you, and the other way round; its far side and its back
       // can't be seen, so they are left out (fewer layers for the browser to draw on big screens).
       const side = i === dragI ? '' : (i - S.f.x) >= .5 ? 'on-r' : (i - S.f.x) <= -.5 ? 'on-l' : '';
       if (v.side !== side) { if (v.side) el.classList.remove(v.side); if (side) el.classList.add(side); v.side = side; }
