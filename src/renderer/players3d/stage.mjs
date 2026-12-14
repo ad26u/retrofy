@@ -93,8 +93,10 @@ export function createStage(host) {
   function fit() {
     if (!dev) return;
     // Frame the player: the whole thing with its media in its seat, seen a little from above.
-    const box = new THREE.Box3().setFromObject(dev.body);
-    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    // Measured once per player, while its media sits in its seat: later the media may be left off to the side
+    // (hidden, after a song change), and counting it would push the camera back a little more every resize.
+    if (!dev.frameSphere) dev.frameSphere = new THREE.Box3().setFromObject(dev.body).getBoundingSphere(new THREE.Sphere());
+    const sphere = dev.frameSphere;
     const vfov = camera.fov * Math.PI / 180, hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const R = sphere.radius / Math.sin(Math.min(vfov, hfov) / 2) * (dev.view.zoom || 1.02);
     frameFit = { R, look: sphere.center.clone().add(new THREE.Vector3(0, dev.view.lift || 0, 0)) };
