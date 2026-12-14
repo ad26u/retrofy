@@ -62,3 +62,16 @@ test('getTop asks Spotify for your top songs and artists over a time range', asy
   expect(r.artists[0].name).toBe('Daft Punk');
   expect(r.artists[0].imageUrl).toBeTruthy();
 });
+test('setVolume asks Spotify for the given percent', async () => {
+  const c = mockClient(() => null);
+  await api.setVolume(c, 37);
+  expect(c.calls[0]).toMatchObject({ method: 'PUT', path: '/me/player/volume', query: { volume_percent: 37 } });
+});
+test('playlists and albums say how many songs they hold (for the label on their crate)', async () => {
+  const c = mockClient(path => null);
+  c.request = async (m, path) => path === '/me/playlists'
+    ? { items: [{ id: 'a', uri: 'u', name: 'Old', owner: { id: 'me' }, images: [], tracks: { total: 12 } }, { id: 'b', uri: 'u', name: 'New', owner: { id: 'me' }, images: [], items: { total: 7 } }, { id: 'c', uri: 'u', name: 'None', owner: { id: 'me' }, images: [] }], next: null }
+    : { items: [{ album: { id: 'al', uri: 'u', name: 'Al', images: [], total_tracks: 9 } }], next: null };
+  expect((await api.getMyPlaylists(c, 'me')).map(p => p.count)).toEqual([12, 7, null]);
+  expect((await api.getSavedAlbums(c))[0].count).toBe(9);
+});

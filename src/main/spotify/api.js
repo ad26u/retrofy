@@ -23,13 +23,13 @@ async function getMyPlaylists(client, userId) {
   const items = await pageAll(client, '/me/playlists');
   return compact(items).map(p => {
     const listable = p.owner?.id === userId || !!p.collaborative;
-    return { kind: listable ? 'playlist' : 'spotify-playlist', id: p.id, uri: p.uri, name: p.name, imageUrl: pickImage(p.images), listable };
+    return { kind: listable ? 'playlist' : 'spotify-playlist', id: p.id, uri: p.uri, name: p.name, imageUrl: pickImage(p.images), listable, count: Number.isFinite(p.tracks?.total) ? p.tracks.total : Number.isFinite(p.items?.total) ? p.items.total : null };
   });
 }
 
 async function getSavedAlbums(client) {
   const items = await pageAll(client, '/me/albums');
-  return compact(items).map(({ album: a }) => a && ({ kind: 'album', id: a.id, uri: a.uri, name: a.name, imageUrl: pickImage(a.images), listable: true })).filter(Boolean);
+  return compact(items).map(({ album: a }) => a && ({ kind: 'album', id: a.id, uri: a.uri, name: a.name, imageUrl: pickImage(a.images), listable: true, count: Number.isFinite(a.total_tracks) ? a.total_tracks : null })).filter(Boolean);
 }
 
 async function listTracks(client, source, { offset = 0 } = {}) {
@@ -73,6 +73,7 @@ const resume = client => client.request('PUT', '/me/player/play');
 const next = client => client.request('POST', '/me/player/next');
 const previous = client => client.request('POST', '/me/player/previous');
 const seek = (client, positionMs) => client.request('PUT', '/me/player/seek', { query: { position_ms: Math.max(0, Math.round(positionMs)) } });
+const setVolume = (client, percent) => client.request('PUT', '/me/player/volume', { query: { volume_percent: percent } });
 const transfer = (client, deviceId, play = false) => client.request('PUT', '/me/player', { body: { device_ids: [deviceId], play } });
 
 // Your top songs and artists on Spotify. range: short_term (~4 weeks), medium_term (~6 months), long_term (~1 year).
@@ -86,4 +87,4 @@ async function getTop(client, range, limit = 5) {
   };
 }
 
-module.exports = { getTop, getMe, getMyPlaylists, getSavedAlbums, listTracks, getPlayer, getQueue, getRecentlyPlayed, getDevices, play, pause, resume, next, previous, seek, transfer };
+module.exports = { getTop, getMe, getMyPlaylists, getSavedAlbums, listTracks, getPlayer, getQueue, getRecentlyPlayed, getDevices, play, pause, resume, next, previous, seek, transfer, setVolume };

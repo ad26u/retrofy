@@ -18,6 +18,7 @@ let lastTrackId = null;
 let onAuthLost = () => {};
 let onPlaySelected = () => {};
 let onListen = () => {};
+let onVolume = () => {};
 let queueSource = null;
 let inFlight = false;
 let seq = 0;
@@ -133,6 +134,7 @@ async function poll() {
   if (mySeq !== seq) return;
   if (isErr(st)) { if (st.error === 'AUTH_LOST') { stopPolling(); onAuthLost(); } return; }
   if (st) shuffle = !!st.shuffle;
+  if (st) onVolume(st.volume);
   onListen(st?.track || null, !!st?.isPlaying, Date.now());
   if (pendingSkip) {
     const late = Date.now() < pendingSkip.until;
@@ -206,8 +208,9 @@ function optimisticSkip(dir) {
 }
 
 let inited = false;
-export function initPlayer({ onAuthLost: authLost, playSelected, onListen: listen = () => {} }) {
+export function initPlayer({ onAuthLost: authLost, playSelected, onListen: listen = () => {}, onVolume: vol = () => {} }) {
   onListen = listen;
+  onVolume = vol;
   onAuthLost = authLost;
   onPlaySelected = playSelected;
   startPolling();

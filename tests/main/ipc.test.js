@@ -106,3 +106,24 @@ test('stats.spotifyTop says when Retrofy still needs your permission (old login 
   const h = buildHandlers(deps({ api: { getTop: async () => { throw new SpotifyError(403, 'Insufficient client scope'); } } }).d);
   expect(await h['stats.spotifyTop']('week')).toMatchObject({ error: 'NEEDS_PERMISSION' });
 });
+
+test('player.state reports the volume, and null when the device can not change it', async () => {
+  const item = { type: 'track', id: 't', uri: 'u', name: 'n', artists: [], album: { images: [] }, duration_ms: 9 };
+  const on = buildHandlers(deps({ api: { getPlayer: async () => ({ item, is_playing: true, progress_ms: 0, device: { volume_percent: 62, supports_volume: true } }) } }).d);
+  expect(await on['player.state']()).toMatchObject({ volume: 62 });
+  const fixed = buildHandlers(deps({ api: { getPlayer: async () => ({ item, is_playing: true, progress_ms: 0, device: { volume_percent: 100, supports_volume: false } }) } }).d);
+  expect(await fixed['player.state']()).toMatchObject({ volume: null });
+});
+
+test('player.volume sets a whole percent between 0 and 100', async () => {
+  const calls = [];
+  const h = buildHandlers(deps({ api: { setVolume: async (c, v) => calls.push(v) } }).d);
+  expect(await h['player.volume'](61.6)).toBe(true);
+  await h['player.volume'](140); await h['player.volume'](-3);
+  expect(calls).toEqual([62, 100, 0]);
+});
+
+test('player.volume says so when Spotify will not let this device change volume', async () => {
+  const h = buildHandlers(deps({ api: { setVolume: async () => { throw new SpotifyError(403, 'VOLUME_CONTROL_DISALLOW'); } } }).d);
+  expect(await h['player.volume'](50)).toMatchObject({ error: 'NO_VOLUME' });
+});

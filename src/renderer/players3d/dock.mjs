@@ -81,7 +81,7 @@ export function build() {
   };
   const controls = [
     { get obj() { return players[cur].hub; }, action: 'toggle', label: 'Play / pause', press() { press = 1; }, update() {} },
-    { get obj() { return players[cur].wheel; }, zone, press() { press = 1; }, update() {} },
+    { get obj() { return players[cur].wheel; }, zone, turn: true, press() { press = 1; }, update() {} },
   ];
 
   return {

@@ -5,9 +5,10 @@ import { deck } from './deckController.mjs';
 const aero = window.aero;
 
 export const state = { sources: [], source: null, tracks: [], nextOffset: null, loading: false, query: '', lastSource: null };
-const hooks = { onUserSelect: () => {}, onPass: () => {}, onSelection: () => {}, onActivate: () => {}, onDrop: () => {}, onSourceChange: () => {}, onAuthLost: () => {} };
+const hooks = { onUserSelect: () => {}, onPass: () => {}, onSelection: () => {}, onActivate: () => {}, onDrop: () => {}, onSourceChange: () => {}, onSources: () => {}, onTracks: () => {}, onAuthLost: () => {} };
 
 let stack;
+let lastQuery = '';
 
 export function setHooks(h) { Object.assign(hooks, h); }
 export const selectedTrack = () => state.tracks[stack?.selected ?? 0] || null;
@@ -60,6 +61,7 @@ async function loadSource(source) {
   if (state.source !== source) return;
   state.tracks = r.tracks;
   state.nextOffset = r.nextOffset;
+  if (source.kind !== 'search') hooks.onTracks(source.id, r.tracks);
   showEmpty(r.tracks.length ? '' : source.kind === 'search' ? 'No songs found' : 'This playlist is empty');
   stack.setItems(state.tracks);
 }
@@ -84,6 +86,15 @@ function setPanel(t) {
   $('sel-artist').textContent = t ? t.artists : '—';
 }
 
+// Put a playlist or album on the shelf (from the crates, or the list when there are no crates).
+export function chooseSource(id) {
+  const s = state.sources.find(x => x.id === id);
+  if (!s) return;
+  if ($('source-select').value !== id) $('source-select').value = id;
+  $('search-input').value = ''; state.query = ''; lastQuery = ''; state.lastSource = s;
+  loadSource(s).catch(() => showEmpty("Couldn't load this. Try again."));
+}
+
 export async function startLibrary({ onAuthLost }) {
   hooks.onAuthLost = onAuthLost;
   if (!stack) stack = createShelf3d({
@@ -101,14 +112,9 @@ export async function startLibrary({ onAuthLost }) {
 
   state.sources = check(await aero.library.sources());
   fillSelect();
-  $('source-select').onchange = () => {
-    const s = state.sources.find(x => x.id === $('source-select').value);
-    $('search-input').value = ''; state.query = '';
-    if (s) loadSource(s).catch(() => showEmpty("Couldn't load this. Try again."));
-  };
+  $('source-select').onchange = () => chooseSource($('source-select').value);
 
   let t;
-  let lastQuery = '';
   const norm = v => v.trim().replace(/\s+/g, ' ');
   function runSearch() {
     clearTimeout(t);
@@ -122,8 +128,8 @@ export async function startLibrary({ onAuthLost }) {
   }
   $('search-input').oninput = () => { clearTimeout(t); t = setTimeout(runSearch, 400); };
   $('search-input').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runSearch(); } };
-  $('source-select').addEventListener('change', () => { lastQuery = ''; });
 
+  hooks.onSources(state.sources, state.sources[0]?.id || null);
   if (state.sources.length) {
     state.lastSource = state.sources[0];
     await loadSource(state.sources[0]).catch(() => showEmpty("Couldn't load this. Try again."));

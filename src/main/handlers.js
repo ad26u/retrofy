@@ -22,7 +22,7 @@ function buildHandlers({ settings, tokenStore, api, client, ensureDevice, bgStor
   function mapPlayer(p) {
     if (!p || !p.item) return null;
     const track = toTrack(p.item);
-    return { track, contextUri: p.context?.uri || null, isPlaying: !!p.is_playing, progressMs: p.progress_ms || 0, shuffle: !!p.shuffle_state, durationMs: p.item.duration_ms || track?.durationMs || 0 };
+    return { track, contextUri: p.context?.uri || null, isPlaying: !!p.is_playing, progressMs: p.progress_ms || 0, shuffle: !!p.shuffle_state, volume: p.device && p.device.supports_volume !== false && Number.isFinite(p.device.volume_percent) ? p.device.volume_percent : null, durationMs: p.item.duration_ms || track?.durationMs || 0 };
   }
 
   async function noDeviceOn404(fn) {
@@ -77,6 +77,15 @@ function buildHandlers({ settings, tokenStore, api, client, ensureDevice, bgStor
     'player.next': async () => { await noDeviceOn404(() => api.next(client)); return true; },
     'player.previous': async () => { await noDeviceOn404(() => api.previous(client)); return true; },
     'player.seek': async ms => { await noDeviceOn404(() => api.seek(client, ms)); return true; },
+    // Spotify refuses (403) when the device playing can't change its volume, or the account isn't Premium.
+    'player.volume': async percent => {
+      const v = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+      try { await noDeviceOn404(() => api.setVolume(client, v)); } catch (e) {
+        if (e instanceof SpotifyError && e.status === 403) return { error: 'NO_VOLUME', message: 'Spotify won\'t let Retrofy change the volume on this device.' };
+        throw e;
+      }
+      return true;
+    },
 
     'lyrics.get': async track => fetchLyrics(track),
     'stats.spotifyTop': async range => {

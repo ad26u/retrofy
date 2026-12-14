@@ -2,7 +2,12 @@ window.addEventListener('error', e => console.error('[err]', e.message, e.filena
 window.addEventListener('unhandledrejection', e => console.error('[reject]', e.reason && (e.reason.stack || e.reason.message || e.reason)));
 import { $, showScreen, bubbles, isErr, aeroMessage } from './ui.mjs';
 import { createSplash } from './splash.mjs';
-import { startLibrary, setHooks, stackApi, selectedTrack, state as libState } from './library.mjs';
+import { startLibrary, setHooks, stackApi, selectedTrack, chooseSource, state as libState } from './library.mjs';
+import { createCrateShelf } from './crateShelf.mjs';
+import { createCrateRow } from './players3d/crateRow.mjs';
+import { createKnob } from './players3d/knob.mjs';
+import { canRun3D } from './players3d/stage.mjs';
+import { createVolume } from './volume.mjs';
 import { refreshLibraryBackground, refreshLibraryBackgroundSoon, wireBackgroundButton } from './bgController.mjs';
 import { activate, playDirect, playSet } from './playFlow.mjs';
 import { createShelf } from './shelf.mjs';
@@ -59,6 +64,33 @@ function softly(change) {
   } catch { change(); return Promise.resolve(); }
 }
 let dig = null;
+// The crates under the shelf (one per playlist or album) and the volume knob next to the player.
+// Without 3D the crates aren't drawn and the list at the top picks the playlist instead.
+const can3d = canRun3D();
+const crates = createCrateShelf({
+  host: $('crates'),
+  makeRow: (h, o) => (can3d ? createCrateRow(h, o) : null),
+  loadTracks: async s => { const r = await window.aero.library.tracks(s, 0); return r && !isErr(r) ? r.tracks : []; },
+  onPick: s => { chooseSource(s.id); playSound('select'); },
+});
+document.body.classList.toggle('has-crates', crates.live);
+$('crates').hidden = !crates.live;
+const volume = createVolume({ send: p => (window.aero.player.volume ? window.aero.player.volume(p) : Promise.resolve({ error: 'NO_VOLUME' })) });
+const knob = can3d ? createKnob($('vol'), { onTurn: v => volume.turn(v) }) : null;
+$('vol').hidden = !knob;
+volume.onChange(({ level, fixed }) => {
+  knob?.setLevel(level ?? .5);
+  const v = $('vol');
+  v.setAttribute('aria-valuenow', String(Math.round((level ?? .5) * 100)));
+  v.setAttribute('aria-valuetext', volume.words());
+  v.setAttribute('aria-disabled', String(fixed));
+  v.classList.toggle('fixed', fixed);
+  v.title = fixed ? "Spotify can't change the volume on this device" : 'Volume · drag, scroll or use the arrow keys';
+  $('vol-k').textContent = volume.words();
+});
+// in focus: the mouse wheel over the player, or turning its dial, knob or click wheel
+deck.onVolume = d => { volume.nudge(d); deck.say(volume.words()); };
+
 function applyTheme(name) {
   const t = THEMES.includes(name) ? name : THEMES[0];
   document.body.dataset.theme = t;
@@ -69,6 +101,7 @@ function applyTheme(name) {
   $('now-k').textContent = era.on;
   if (Object.values(ERA).some(e => e.empty === $('np-title').textContent)) { $('np-title').textContent = era.empty; $('np-artist').textContent = era.hint; }
   deck.setStyle(devicesFor(t)[0]);
+  crates.setTheme(t); knob?.setTheme(t);
   dig?.refreshWords();
   stackApi()?.relayout();
   try { localStorage.setItem('aero.theme', t); } catch {}
@@ -124,6 +157,9 @@ setHooks({
   onPass: () => playSound('select'),
   onDrop: i => activate(i, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost(), fromDrop: true }),
   onActivate: i => activate(i, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost() }),
+  onSources: (list, id) => crates.setSources(list, id),
+  onTracks: (id, t) => crates.know(id, t),
+  onSourceChange: s => { if (s.kind !== 'search') crates.setActive(s.id); },
 });
 attachLife($('deck'), $('library'));
 startMotes($('motes'), { visible: () => $('library').classList.contains('on') });
@@ -305,7 +341,7 @@ export async function boot(startLibrary) {
       getSource: () => libState.source,
       onPlay: (src, t) => playDirect(src, t, { onPlaying: (s, tr) => onPlaying(s, tr), onAuthLost: () => authLost() }),
     });
-    initPlayer({ onAuthLost: () => authLost(), onListen: (t, playing, at) => listenLog.tick(t, playing, at), playSelected: () => activate(stackApi().selected, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost() }) });
+    initPlayer({ onAuthLost: () => authLost(), onListen: (t, playing, at) => listenLog.tick(t, playing, at), onVolume: v => volume.fromSpotify(v), playSelected: () => activate(stackApi().selected, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost() }) });
     splash.step(3);
     await splash.wait(400);
     showScreen('library');

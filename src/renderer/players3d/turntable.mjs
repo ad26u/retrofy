@@ -90,7 +90,7 @@ export function build() {
   add(body, new THREE.PlaneGeometry(8, 1), new THREE.MeshBasicMaterial({ map: legend, transparent: true }), { p: { x: -W / 2 + 8.4, y: topY + .02, z: D / 2 - 1.7 }, r: [-Math.PI / 2, 0, 0] }).castShadow = false;
   add(body, new THREE.SphereGeometry(.32, 16, 8), M.led, { p: { x: -W / 2 + 12, y: topY + .2, z: D / 2 - 3.5 } });
   add(body, new RoundedBoxGeometry(9, .12, 1.4, 2, .05), M.brass, { p: { x: 4, y: topY + .05, z: D / 2 - 2.6 } });
-  const controls = [pushButton(bStart, 'toggle', 'Start / stop'), pushButton(bNext, 'next', 'Next song'), pushButton(knob, 'prev', 'Previous song', { depth: .18 })];
+  const controls = [pushButton(bStart, 'toggle', 'Start / stop'), pushButton(bNext, 'next', 'Next song'), Object.assign(pushButton(knob, 'prev', 'Previous song', { depth: .18 }), { turn: true, spin(da) { knob.rotation.y -= da; } })];
   controls.push({ obj: lift, action: 'toggle', label: 'Lift or lower the arm', press() {}, update() {} });
 
   // where the arm points: the needle starts at the outer groove and creeps inward as the song goes on

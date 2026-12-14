@@ -101,7 +101,7 @@ export function build() {
   const keyRow = canvasTex(512, 48, g => { g.clearRect(0, 0, 512, 48); g.fillStyle = '#555'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; sym.forEach((c, i) => g.fillText(c, 28 + i * 87.5, 32)); });
   add(body, new THREE.PlaneGeometry(10.2, .95), new THREE.MeshBasicMaterial({ map: keyRow, transparent: true }), [2.2, 1.25, FZ + .02]).castShadow = false;
   const controls = keys.map((k, i) => pushButton(k, acts[i], names[i], { dir: [0, 0, -1], depth: .16 }));
-  controls.push({ obj: dial, action: 'next', label: 'Next song', press() { kick = 1.2; }, update() {} });
+  controls.push({ obj: dial, action: 'next', label: 'Next song', turn: true, spin(da) { dial.rotation.z -= da; }, press() { kick = 1.2; }, update() {} });
   let T = -1, L = null, loaded = false, playing = false, next = null, leaving = null, flap = 0, spin = 0, kick = 0, lidOpen = false;
   const lidS = { x: 0, v: 0 };
   const hold = (c, p, k) => { c.g.position.set(...p); c.g.rotation.set(.5 * k, .28 * k, -.1 * k); };

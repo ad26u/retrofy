@@ -221,3 +221,36 @@ html.vt-light::view-transition-group(*){animation-duration:.5s;animation-timing-
 .sw-tokyo{background:linear-gradient(135deg,#f3eee2,#d9c7a6 55%,#c8323a 56%,#c8323a 64%,#e9e2d4 65%)}
 .sw-ipod{background:linear-gradient(135deg,#f4f4f6,#9aa0a8 50%,#111 51%)}
 #library #motes{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+
+/* The crates under the shelf (real 3D, one per playlist) and the volume knob next to the player.
+   The crates' canvas reaches up over the shelf's lip so a crate can be carried up there; only the band
+   the crates stand in takes the mouse, through clear buttons laid over each crate. */
+#library #crates{position:fixed;left:8px;bottom:112px;width:446px;height:188px;z-index:6;transition:opacity .6s}
+#library #crates[hidden],#library #vol[hidden]{display:none}
+#crates .crates-gl{position:absolute;left:0;bottom:0;width:100%;pointer-events:none}
+#crates .crate-hits{position:absolute;inset:0}
+#crates .crate-hit{position:absolute;background:transparent;border:0;padding:0;margin:0;cursor:grab;border-radius:12px;touch-action:none}
+#crates.carrying .crate-hit{cursor:grabbing}
+#crates .crate-hit:focus-visible{outline:2px solid var(--accent,#3a8bff);outline-offset:3px}
+#crates .crate-page{position:absolute;top:58%;width:28px;height:28px;margin-top:-14px;border-radius:50%;border:0;display:grid;place-items:center;font:600 17px/1 system-ui,sans-serif;cursor:pointer;
+  background:rgba(255,255,255,.78);color:#222;box-shadow:0 1px 5px rgba(0,0,0,.22);transition:opacity .2s,transform .15s}
+#crates .crate-page:hover{transform:scale(1.08)}
+#crates .crate-page:disabled{opacity:.3;cursor:default;transform:none}
+#crates .crate-page[hidden]{display:none}
+#crates .crate-page.prev{left:-6px}#crates .crate-page.next{right:-8px}
+#crates .crate-tag{position:absolute;transform:translate(-50%,-100%);font:700 10px/1 system-ui,sans-serif;padding:4px 9px;border-radius:10px;white-space:nowrap;pointer-events:none;
+  background:rgba(20,20,24,.78);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#crates .crate-tag[hidden]{display:none}
+body[data-theme="y2k"] #crates .crate-tag{background:linear-gradient(90deg,#ff6ad5,#8c7bff)}
+body[data-theme="aero"] #crates .crate-tag{background:linear-gradient(#4fb1ff,#1769d6)}
+body[data-theme="tokyo"] #crates .crate-tag{background:#d23a2a}
+body[data-theme="vinyls"] #crates .crate-tag{background:#3a2614;color:#e9c98a}
+body.has-crates #library .top .pill:has(#source-select){display:none}
+body.has-crates #lyrics{width:min(330px,26vw)}
+#library #vol{position:fixed;right:388px;bottom:122px;width:96px;height:108px;z-index:6;cursor:grab;border-radius:18px;outline-offset:2px;touch-action:none;transition:opacity .6s}
+#vol .knob-gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#vol .vol-k{position:absolute;left:-14px;right:-14px;bottom:-12px;text-align:center;font:700 10px/1.2 system-ui,sans-serif;opacity:.72;pointer-events:none;white-space:nowrap;color:var(--ink)}
+#vol:focus-visible{outline:2px solid var(--accent,#3a8bff)}
+#vol.fixed{cursor:not-allowed}#vol.fixed .knob-gl{opacity:.5;filter:grayscale(1)}
+body.focus #library #crates,body.focus #library #vol,#library.dim #crates,#library.dim #vol{opacity:0;pointer-events:none}
+@media (max-width:1100px){#library #crates,#library #vol{display:none}}

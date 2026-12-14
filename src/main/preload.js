@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld('aero', {
   library: { sources: call('library.sources'), tracks: call('library.tracks'), search: call('library.search') },
   player: {
     play: call('player.play'), state: call('player.state'), queue: call('player.queue'),
-    toggle: call('player.toggle'), next: call('player.next'), previous: call('player.previous'), seek: call('player.seek'),
+    toggle: call('player.toggle'), next: call('player.next'), previous: call('player.previous'), seek: call('player.seek'), volume: call('player.volume'),
   },
   bg: { get: call('bg.get'), pick: call('bg.pick'), remove: call('bg.remove') },
   lyrics: { get: call('lyrics.get') },

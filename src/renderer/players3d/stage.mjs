@@ -53,7 +53,7 @@ export function createStage(host) {
   const S = { sag: { x: 0, v: 0 }, yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, face: { x: -1, v: 0 } };
   const cache = new Map();                 // style -> Promise<player>
   let dev = null, style = null, want = false, waiters = [], pending = null, frameFit = null, raf = 0, last = 0, lastTick = 0, lastBusy = 0, skip = 0;
-  let onAction = () => {}, hover = null, dpr = window.devicePixelRatio;
+  let onAction = () => {}, onVolume = () => {}, hover = null, dpr = window.devicePixelRatio;
   const inFocus = () => document.body.classList.contains('focus');
   const api = {
     thud(k = 4) { S.sag.v -= k; },
@@ -169,8 +169,9 @@ export function createStage(host) {
     if (!h) return null;
     const c = dev.controls.find(k => { let o = h.object; while (o) { if (o === k.obj) return true; o = o.parent; } return false; });
     if (!c) return null;
-    if (c.zone) { const z = c.zone(c.obj.worldToLocal(h.point.clone())); return z ? { c, action: z[0], label: z[1] } : null; }
-    return { c, action: c.action, label: c.label };
+    const more = c.turn ? ' · turn it for volume' : '';
+    if (c.zone) { const z = c.zone(c.obj.worldToLocal(h.point.clone())); return z ? { c, action: z[0], label: z[1] + more } : (c.turn ? { c, action: null, label: 'Turn it for volume' } : null); }
+    return { c, action: c.action, label: c.label + more };
   }
   // What your hand is over lights up a little, and a small label says what it does.
   let tip = null, lit = null;
@@ -190,7 +191,38 @@ export function createStage(host) {
     tip.classList.toggle('on', !!h);
     if (h) { tip.textContent = h.label; tip.style.left = `${e.clientX + 16}px`; tip.style.top = `${e.clientY + 18}px`; }
   }
+  // Turning a dial, knob or click wheel changes the volume; the scroll wheel over the player does too.
+  let turning = null, turned = false, sayTimer = 0, at = { x: 0, y: 0 };
+  const angleAt = (c, e) => {
+    const r = canvas.getBoundingClientRect(), p = c.obj.getWorldPosition(new THREE.Vector3()).project(camera);
+    return Math.atan2(e.clientY - (r.top + (1 - p.y) / 2 * r.height), e.clientX - (r.left + (p.x + 1) / 2 * r.width));
+  };
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const h = hit(e);
+    turned = false;
+    if (!h?.c.turn) return;
+    turning = { c: h.c, a: angleAt(h.c, e), sum: 0 };
+    canvas.setPointerCapture?.(e.pointerId);
+  });
+  const stopTurn = () => { turning = null; };
+  canvas.addEventListener('pointerup', stopTurn); canvas.addEventListener('pointercancel', stopTurn);
+  canvas.addEventListener('wheel', e => {
+    if (!inFocus() || !dev) return;
+    e.preventDefault(); e.stopPropagation();
+    at = { x: e.clientX, y: e.clientY };
+    onVolume(e.deltaY < 0 ? .04 : -.04);
+  }, { passive: false });
   canvas.addEventListener('pointermove', e => {
+    at = { x: e.clientX, y: e.clientY };
+    if (turning) {
+      const a = angleAt(turning.c, e);
+      let da = a - turning.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+      turning.a = a; turning.sum += da;
+      if (Math.abs(turning.sum) > .2) turned = true;
+      if (turned) { turning.c.spin?.(da); onVolume(da / (2 * Math.PI) * .6); lastBusy = performance.now(); wake(); }
+      return;
+    }
     const h = hit(e);
     hover = h;
     canvas.style.cursor = h ? 'pointer' : '';
@@ -204,6 +236,7 @@ export function createStage(host) {
     const h = hit(e);
     if (!h || !dev) return;
     e.stopPropagation();                      // a press on the player is not a click that leaves focus
+    if (turned || !h.action) { turned = false; return; }   // that was a turn, not a press
     h.c.press?.();
     lastBusy = performance.now(); wake();
     if (h.action === 'lid') {
@@ -226,6 +259,15 @@ export function createStage(host) {
     get style() { return style; },
     get busy() { return !!dev?.busy; },
     set onAction(fn) { onAction = typeof fn === 'function' ? fn : () => {}; },
+    set onVolume(fn) { onVolume = typeof fn === 'function' ? fn : () => {}; },
+    // A short word next to your hand (the volume while you turn it).
+    say(text) {
+      if (!inFocus()) return;
+      if (!tip) { tip = document.createElement('div'); tip.className = 'gl-tip'; document.body.appendChild(tip); }
+      tip.textContent = text; tip.classList.add('on');
+      tip.style.left = `${at.x + 16}px`; tip.style.top = `${at.y + 18}px`;
+      clearTimeout(sayTimer); sayTimer = setTimeout(() => { if (!hover) tip.classList.remove('on'); else tip.textContent = hover.label; }, 1200);
+    },
     // Put a player on the stage. A player already built is shown at once.
     async show(name, track = null, color) {
       if (!BUILDERS[name]) name = 'turntable';

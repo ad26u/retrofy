@@ -50,6 +50,8 @@ function realDeck(el, stage) {
     slotRect() { return stage.seatRect?.() || el.getBoundingClientRect(); },
     // presses on the player's own buttons, keys and lids (focus mode)
     set onAction(fn) { stage.onAction = fn; },
+    set onVolume(fn) { stage.onVolume = fn; },
+    say(text) { stage.say?.(text); },
   };
 }
 
@@ -66,6 +68,8 @@ function drawnDeck(el) {
   const api = {
     realtime: false,
     set onAction(fn) {},
+    set onVolume(fn) {},
+    say() {},
     get style() { return style; },
     setStyle(name) {
       const next = THEME_OF[name] ? name : 'turntable';
