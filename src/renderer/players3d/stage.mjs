@@ -42,7 +42,7 @@ export function createStage(host) {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
   const camera = new THREE.PerspectiveCamera(26, 1, 1, 600);
   const key = new THREE.DirectionalLight(0xfff2e2, 2.4); key.position.set(-40, 70, 40); key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(1024, 1024);
   Object.assign(key.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
   key.shadow.radius = 6; key.shadow.bias = -.0004;
   scene.add(key);
@@ -52,7 +52,7 @@ export function createStage(host) {
 
   const S = { sag: { x: 0, v: 0 }, yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, face: { x: -1, v: 0 } };
   const cache = new Map();                 // style -> Promise<player>
-  let dev = null, style = null, want = false, waiters = [], pending = null, frameFit = null, raf = 0, last = 0, lastBusy = 0, skip = 0;
+  let dev = null, style = null, want = false, waiters = [], pending = null, frameFit = null, raf = 0, last = 0, lastTick = 0, lastBusy = 0, skip = 0;
   let onAction = () => {}, hover = null, dpr = window.devicePixelRatio;
   const inFocus = () => document.body.classList.contains('focus');
   const api = {
@@ -104,7 +104,8 @@ export function createStage(host) {
   function size() {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * 1.6, 3));   // the box is scaled up in focus
+    // sharp enough for its size: in focus the box is scaled up 1.5x, so it draws more pixels only then
+    renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * (inFocus() ? 1.6 : 1.05), 3));
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     fit();
@@ -114,9 +115,11 @@ export function createStage(host) {
 
   function tick(now) {
     raf = 0;
-    if (document.hidden) { last = 0; return; }   // resumes on visibilitychange
+    if (document.hidden) { last = 0; lastTick = 0; return; }   // resumes on visibilitychange
     if (window.__retrofyHold) { raf = requestAnimationFrame(tick); return; }   // frame-by-frame checks drive it with advance()
-    const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60; last = now;
+    const dt = last ? Math.min(.2, (now - last) / 1000) : 1 / 60;          // since the last drawn frame
+    const sdt = lastTick ? Math.min(.05, (now - lastTick) / 1000) : 1 / 60;  // since the last tick, for the springs
+    lastTick = now;
     if (window.devicePixelRatio !== dpr) { dpr = window.devicePixelRatio; size(); }   // the page zoom changed (big screens)
     const t = now / 1000;
     const dark = document.body.classList.contains('dark');
@@ -124,18 +127,22 @@ export function createStage(host) {
     ground.material.opacity = dark ? .5 : .3;
     // the lean from deviceLife (degrees in CSS vars) turns into a small turn of the camera
     const cs = host.style;
-    spring(S.yaw, (parseFloat(cs.getPropertyValue('--ry')) || 0) * .018, dt, 1.1, .75);
-    spring(S.pitch, -(parseFloat(cs.getPropertyValue('--rx')) || 0) * .012, dt, 1.1, .75);
-    spring(S.sag, 0, dt, 3.2, .35);
+    spring(S.yaw, (parseFloat(cs.getPropertyValue('--ry')) || 0) * .018, sdt, 1.1, .75);
+    spring(S.pitch, -(parseFloat(cs.getPropertyValue('--rx')) || 0) * .012, sdt, 1.1, .75);
+    spring(S.sag, 0, sdt, 3.2, .35);
     // on the shelf the player turns toward the shelf; in focus it faces you the way it was designed
-    spring(S.face, inFocus() ? 1 : -1, dt, .8, .85);
+    spring(S.face, inFocus() ? 1 : -1, sdt, .8, .85);
     // When nothing is happening (no song going in, not playing, nothing settling) draw a few frames a second only.
     const settling = Math.abs(S.sag.x) + Math.abs(S.sag.v) + Math.abs(S.yaw.v) + Math.abs(S.pitch.v) + Math.abs(S.face.v) > 1e-3;
-    if (dev?.busy || want || settling || hover) lastBusy = now;
-    const quiet = now - lastBusy > 3000;
-    if (quiet && (skip = (skip + 1) % 10) !== 0) { raf = requestAnimationFrame(tick); return; }
+    if (dev?.busy || settling || hover) lastBusy = now;
+    // Full rate while something moves (a song going in, your hand, settling); 30 a second while it just plays
+    // (a turning record or reels look the same); a few a second when nothing happens at all.
+    const quiet = now - lastBusy > 3000, lively = dev?.busy || hover || settling || now - lastBusy < 600;
+    const every = lively ? 0 : quiet && !want ? 160 : 31;
+    if (last && now - last < every) { raf = requestAnimationFrame(tick); return; }
+    last = now;
     if (dev && frameFit) {
-      dev.update(quiet ? Math.min(.05, dt * 10) : dt, t, api);
+      dev.update(dt, t, api);
       dev.body.position.y = S.sag.x * .25 + (dev.humming ? Math.sin(t * 2) * .05 : 0);
       const yaw = dev.view.yaw * S.face.x + S.yaw.x, pitch = dev.view.pitch + S.pitch.x, { R, look } = frameFit;
       camera.position.set(look.x + Math.sin(yaw) * Math.cos(pitch) * R, look.y + Math.sin(pitch) * R, look.z + Math.cos(yaw) * Math.cos(pitch) * R);
@@ -147,7 +154,8 @@ export function createStage(host) {
   // wake up and draw every frame again for a while (something changed)
   const wake = () => { lastBusy = performance.now(); skip = 0; if (!raf && !document.hidden) raf = requestAnimationFrame(tick); };
   document.addEventListener('visibilitychange', wake);
-  new MutationObserver(wake).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // focus, dark
+  let wasFocus = inFocus();
+  new MutationObserver(() => { if (inFocus() !== wasFocus) { wasFocus = inFocus(); size(); } wake(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // focus (sharper), dark
 
   // ---------- your hand on the player (focus mode only) ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();

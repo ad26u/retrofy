@@ -19,8 +19,17 @@ export function startMotes(cv, { visible = () => true } = {}) {
   if (!cx) return { stop() {} };
   let motes = [], theme = null, W = 0, H = 0, last = 0, raf = null;
   const reduce = () => { try { return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  // Soft dust needs no sharp pixels: draw at most at 0.75x and 30 frames a second, and the glows from one sprite.
+  const RES = 0.75, STEP = 1000 / 30;
+  let lastDraw = 0;
+  const sprite = (() => {
+    const s = document.createElement('canvas'); s.width = s.height = 32;
+    const g = s.getContext?.('2d');
+    if (g) { const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,226,170,1)'); r.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); }
+    return s;
+  })();
   function seed() {
-    const d = window.devicePixelRatio || 1;
+    const d = RES;
     W = window.innerWidth; H = window.innerHeight;
     cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0);
     theme = document.body.dataset.theme;
@@ -49,9 +58,8 @@ export function startMotes(cv, { visible = () => true } = {}) {
       return;
     }
     if (theme === 'vinyls') {
-      const a = (0.45 + 0.4 * Math.sin(m.p)) * L, g = cx.createRadialGradient(X, Y, 0, X, Y, m.r * 3);
-      g.addColorStop(0, `rgba(255,226,170,${a})`); g.addColorStop(1, 'rgba(255,200,120,0)');
-      cx.fillStyle = g; cx.beginPath(); cx.arc(X, Y, m.r * 3, 0, 6.3); cx.fill();
+      const a = (0.45 + 0.4 * Math.sin(m.p)) * L, R = m.r * 3;
+      cx.globalAlpha = Math.max(0, Math.min(1, a)); cx.drawImage(sprite, X - R, Y - R, R * 2, R * 2); cx.globalAlpha = 1;
       return;
     }
     const a = (0.55 + 0.45 * Math.sin(m.p)) * L * 0.55;
@@ -61,6 +69,8 @@ export function startMotes(cv, { visible = () => true } = {}) {
   function frame(t) {
     raf = requestAnimationFrame(frame);
     if (!visible() || document.hidden) { last = 0; return; }
+    if (t - lastDraw < STEP - 2) return;
+    lastDraw = t;
     if (document.body.dataset.theme !== theme || window.innerWidth !== W || window.innerHeight !== H) seed();
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
     last = t;
