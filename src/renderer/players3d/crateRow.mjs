@@ -7,8 +7,8 @@ import { THREE, spring } from './kit.mjs';
 import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
 import { buildCrate } from './crateParts.mjs';
 
-export const PAGE = 4;
-const STEP = 40, REACH = 150;              // crate spacing (world units); how far the canvas reaches above the band (px)
+export const PAGE = 3;
+const STEP = 43, REACH = 150;              // crate spacing (world units); how far the canvas reaches above the band (px)
 
 function dispose(obj) {
   obj.traverse(o => {
@@ -24,7 +24,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch { return null; }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping ?? THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;   // keeps the covers' colours true
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(canvas);
   const hits = document.createElement('div'); hits.className = 'crate-hits'; host.appendChild(hits);
@@ -34,18 +34,23 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
   host.append(prev, next);
   const tag = document.createElement('div'); tag.className = 'crate-tag'; tag.textContent = 'On the shelf'; host.appendChild(tag);
 
+  // Light like a shop: a warm key from the front left (so the covers read), a cool fill, and a rim from
+  // behind that draws the crates' edges out of the wall.
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
-  const key = new THREE.DirectionalLight(0xfff2e2, 2.2); key.position.set(-60, 120, 80); key.castShadow = true;
-  key.shadow.mapSize.set(2048, 1024); Object.assign(key.shadow.camera, { left: -120, right: 120, top: 70, bottom: -70, near: 1, far: 400 });
-  key.shadow.radius = 6; key.shadow.bias = -.0004;
+  scene.environmentIntensity = .55;
+  const key = new THREE.DirectionalLight(0xfff0dc, 2.6); key.position.set(-55, 120, 120); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 1024); Object.assign(key.shadow.camera, { left: -110, right: 110, top: 80, bottom: -60, near: 1, far: 420 });
+  key.shadow.radius = 8; key.shadow.bias = -.0005; key.shadow.normalBias = .4;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xffffff, .5); fill.position.set(60, 30, 60); scene.add(fill);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.ShadowMaterial({ opacity: .28 }));
+  const fill = new THREE.DirectionalLight(0xdfeaff, .75); fill.position.set(80, 50, 90); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffffff, 1.5); rim.position.set(10, 90, -140); scene.add(rim);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a68, .35));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.ShadowMaterial({ opacity: .22 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const camera = new THREE.PerspectiveCamera(22, 1, 1, 1000);
-  camera.position.set(0, 105, 178); camera.lookAt(0, 8, 0);
+  const camera = new THREE.PerspectiveCamera(24, 1, 1, 1000);
+  camera.position.set(0, 58, 146); camera.lookAt(0, 13, 0);
 
   let theme = 'vinyls', lists = [], page = 0, activeId = null, slots = [], raf = 0, last = 0, w = 0, h = 0, dragging = null, rebuildAfterFlight = 0;
   const pages = () => Math.max(1, Math.ceil(lists.length / PAGE));
@@ -80,7 +85,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
       btn.setAttribute('aria-label', l.id === activeId ? `${l.name} (on the shelf)` : `Put ${l.name} on the shelf`);
       btn.title = l.name;
       hits.appendChild(btn);
-      const s = { list: l, root: holder, btn, x: x0 + i * STEP, ry: (i - 1.5) * .05, lift: { x: 0, v: 0 }, dx: { x: 0, v: 0 }, dy: { x: 0, v: 0 }, fly: 0, hover: false };
+      const s = { list: l, root: holder, btn, x: x0 + i * STEP, ry: (i - 1) * .06, lift: { x: 0, v: 0 }, dx: { x: 0, v: 0 }, dy: { x: 0, v: 0 }, fly: 0, hover: false };
       holder.position.set(s.x, 0, 0); holder.rotation.y = s.ry;
       wire(s); slots.push(s);
     });
@@ -100,11 +105,11 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
     if (!w) return;
     let tagged = false;
     for (const s of slots) {
-      const W = 34 / 2, H = 22;
+      const W = 36 / 2, H = 34;
       const a = toBand(new THREE.Vector3(s.x - W, 0, 17).project(camera)), b = toBand(new THREE.Vector3(s.x + W, H, -17).project(camera));
       Object.assign(s.btn.style, { left: `${Math.min(a.x, b.x)}px`, top: `${Math.max(0, Math.min(a.y, b.y))}px`, width: `${Math.abs(b.x - a.x)}px`, height: `${Math.max(a.y, b.y) - Math.max(0, Math.min(a.y, b.y))}px` });
       if (s.list.id === activeId) {
-        const t = toBand(new THREE.Vector3(s.x + s.dx.x, 24 + s.lift.x + s.dy.x, 0).project(camera));
+        const t = toBand(new THREE.Vector3(s.x + s.dx.x, 21 + s.lift.x + s.dy.x, 6).project(camera));
         tag.style.left = `${t.x}px`; tag.style.top = `${t.y}px`; tagged = true;
       }
     }
@@ -169,12 +174,13 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
         busy = true; continue;
       }
       const held = dragging?.s === s && dragging.moved;
-      spring(s.lift, s.hover || held ? 3.5 : 0, dt, 2.2, .6);
+      spring(s.lift, s.hover || held ? 5 : 0, dt, 2.2, .6);
       if (!held) { spring(s.dx, 0, dt, 1.6, .7); spring(s.dy, 0, dt, 1.6, .7); }
       s.root.position.set(s.x + s.dx.x, s.lift.x + Math.max(0, s.dy.x), 0);
+      s.root.scale.setScalar(1 + s.lift.x * .01);
       const ready = held && host.classList.contains('over-shelf');
       s.root.rotation.set(-s.lift.x * .03 - Math.max(0, s.dy.x) * .006 - (ready ? .18 : 0), s.ry + s.dx.x * .004, ready ? Math.sin(now / 90) * .03 : 0);
-      if (held || Math.abs(s.lift.v) > .01 || Math.abs(s.lift.x - (s.hover ? 3.5 : 0)) > .01 || Math.abs(s.dx.x) + Math.abs(s.dy.x) > .01) busy = true;
+      if (held || Math.abs(s.lift.v) > .01 || Math.abs(s.lift.x - (s.hover ? 5 : 0)) > .01 || Math.abs(s.dx.x) + Math.abs(s.dy.x) > .01) busy = true;
     }
     renderer.render(scene, camera);
     place();
