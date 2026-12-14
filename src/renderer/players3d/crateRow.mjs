@@ -156,7 +156,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
   function pick(s) {
     if (s.list.id === activeId) { s.lift.v += 40; wake(); return; }   // already up there: a little hop
     s.fly = 0.0001; wake();
-    onPick(s.list);
+    onPick(s.list, s.btn.getBoundingClientRect());
   }
 
   // ---------- motion ----------

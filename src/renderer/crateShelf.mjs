@@ -17,7 +17,7 @@ export function createCrateShelf({ host, makeRow, loadTracks, onPick }) {
   const known = new Map();       // source id -> covers
   let sources = [], active = null, busy = false, theme = null;
   const row = makeRow(host, {
-    onPick: list => { const s = sources.find(x => x.id === list.id); if (!s) return; api.setActive(s.id); onPick(s); },
+    onPick: (list, rect) => { const s = sources.find(x => x.id === list.id); if (!s) return; api.setActive(s.id); onPick(s, rect); },
     onPage: () => fill(),
   });
 

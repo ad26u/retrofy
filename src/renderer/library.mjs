@@ -5,7 +5,7 @@ import { deck } from './deckController.mjs';
 const aero = window.aero;
 
 export const state = { sources: [], source: null, tracks: [], nextOffset: null, loading: false, query: '', lastSource: null };
-const hooks = { onUserSelect: () => {}, onPass: () => {}, onSelection: () => {}, onActivate: () => {}, onDrop: () => {}, onSourceChange: () => {}, onSources: () => {}, onTracks: () => {}, onAuthLost: () => {} };
+const hooks = { onUserSelect: () => {}, onPass: () => {}, onSelection: () => {}, onActivate: () => {}, onDrop: () => {}, onSourceChange: () => {}, onSources: () => {}, onTracks: () => {}, onDeal: () => {}, onAuthLost: () => {} };
 
 let stack;
 let lastQuery = '';
@@ -43,7 +43,7 @@ function fillSelect() {
 
 const sourceCoverItem = s => ({ id: s.id, uri: null, name: s.name, artists: 'Playlist · press Play to start', imageUrl: s.imageUrl, durationMs: 0, isSourceCover: true });
 
-async function loadSource(source) {
+async function loadSource(source, { from = null } = {}) {
   state.source = source;
   state.tracks = [];
   state.nextOffset = null;
@@ -64,6 +64,7 @@ async function loadSource(source) {
   if (source.kind !== 'search') hooks.onTracks(source.id, r.tracks);
   showEmpty(r.tracks.length ? '' : source.kind === 'search' ? 'No songs found' : 'This playlist is empty');
   stack.setItems(state.tracks);
+  if (from) hooks.onDeal(stack.deal(from));
 }
 
 async function loadMore() {
@@ -87,12 +88,12 @@ function setPanel(t) {
 }
 
 // Put a playlist or album on the shelf (from the crates, or the list when there are no crates).
-export function chooseSource(id) {
+export function chooseSource(id, { from = null } = {}) {
   const s = state.sources.find(x => x.id === id);
   if (!s) return;
   if ($('source-select').value !== id) $('source-select').value = id;
   $('search-input').value = ''; state.query = ''; lastQuery = ''; state.lastSource = s;
-  loadSource(s).catch(() => showEmpty("Couldn't load this. Try again."));
+  loadSource(s, { from }).catch(() => showEmpty("Couldn't load this. Try again."));
 }
 
 export async function startLibrary({ onAuthLost }) {

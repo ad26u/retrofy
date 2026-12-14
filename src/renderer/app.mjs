@@ -71,7 +71,7 @@ const crates = createCrateShelf({
   host: $('crates'),
   makeRow: (h, o) => (can3d ? createCrateRow(h, o) : null),
   loadTracks: async s => { const r = await window.aero.library.tracks(s, 0); return r && !isErr(r) ? r.tracks : []; },
-  onPick: s => { chooseSource(s.id); playSound('select'); },
+  onPick: (s, r) => { chooseSource(s.id, { from: r ? { x: r.left + r.width / 2, y: r.top } : null }); playSound('select'); },
 });
 document.body.classList.toggle('has-crates', crates.live);
 $('crates').hidden = !crates.live;
@@ -159,6 +159,7 @@ setHooks({
   onActivate: i => activate(i, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost() }),
   onSources: (list, id) => crates.setSources(list, id),
   onTracks: (id, t) => crates.know(id, t),
+  onDeal: n => { for (let k = 0; k < Math.min(n, 7); k++) setTimeout(() => playSound('select'), 120 + k * 45); },   // a quick riffle as they land
   onSourceChange: s => { if (s.kind !== 'search') crates.setActive(s.id); },
 });
 attachLife($('deck'), $('library'));

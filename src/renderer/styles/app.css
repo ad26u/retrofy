@@ -254,3 +254,9 @@ body.has-crates #lyrics{width:min(330px,26vw)}
 #vol.fixed{cursor:not-allowed}#vol.fixed .knob-gl{opacity:.5;filter:grayscale(1)}
 body.focus #library #crates,body.focus #library #vol,#library.dim #crates,#library.dim #vol{opacity:0;pointer-events:none}
 @media (max-width:1100px){#library #crates,#library #vol{display:none}}
+/* Songs put on the shelf from a crate fly up out of it and line up, the front one first. Individual
+   translate/rotate/scale add to the transform the shelf sets on each item, so each lands on its own spot. */
+#library #recs .rec.deal{animation:recDeal .5s cubic-bezier(.2,.9,.28,1.12) both}
+@keyframes recDeal{
+  from{translate:var(--dx,-420px) var(--dy,360px) 140px;rotate:1 0 0 -60deg;scale:.35}
+  to{translate:0 0 0;rotate:1 0 0 0deg;scale:1}}
