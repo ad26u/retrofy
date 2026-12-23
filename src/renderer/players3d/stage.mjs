@@ -54,7 +54,7 @@ export function createStage(host) {
   const S = { sag: { x: 0, v: 0 }, yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, face: { x: -1, v: 0 } };
   const cache = new Map();                 // style -> Promise<player>
   let dev = null, style = null, want = false, waiters = [], pending = null, frameFit = null, raf = 0, last = 0, lastTick = 0, lastBusy = 0, skip = 0;
-  let vol = .5, onAction = () => {}, onVolume = () => {}, hover = null, dpr = window.devicePixelRatio;
+  let building = false, early = null, vol = .5, onAction = () => {}, onVolume = () => {}, hover = null, dpr = window.devicePixelRatio;
   const inFocus = () => document.body.classList.contains('focus');
   const api = {
     thud(k = 4) { S.sag.v -= k; },
@@ -274,8 +274,10 @@ export function createStage(host) {
       if (!BUILDERS[name]) name = 'turntable';
       if (name === style && dev) return;
       style = name;
+      building = true;
       const next = await get(name);
       if (style !== name) return;              // another era was picked while this one was building
+      building = false; if (early) { ({ track, color } = early); early = null; }
       if (dev && dev !== next) { dev.setPlaying(false); scene.remove(dev.root); }
       dev = next; scene.add(dev.root); dev.setVolume?.(vol);
       if (track) { dev.place(track, color); dev.setPlaying(want); } else if (dev.loaded) dev.eject?.();
@@ -284,14 +286,15 @@ export function createStage(host) {
     },
     // The song goes in: the old media comes out while the new one is brought in, like a hand trading one for another.
     insert(track, color) {
-      if (!dev) return Promise.resolve();
+      if (!dev) { early = { track, color }; return Promise.resolve(); }   // the player is still being built: it will be there already
+      if (building) early = { track, color };   // the next era's player is on its way and should hold this one too
       return new Promise(res => {
         waiters.push(res);
         if (dev.busy) pending = { track, color }; else dev.insert(track, color);
         lastBusy = performance.now(); wake();
       });
     },
-    eject() { dev?.eject?.(); wake(); },
+    eject() { early = null; if (building) early = { track: null }; dev?.eject?.(); wake(); },
     setPlaying(on) { want = !!on; if (dev && !dev.busy) dev.setPlaying(want); wake(); },
     setLcd(text) { dev?.setLcd?.(text); },
     setProgress(f, ms) { dev?.setProgress?.(f, ms); },
