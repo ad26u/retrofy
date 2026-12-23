@@ -105,8 +105,12 @@ export function createShelfView(host, { lip } = {}) {
   function sync(s) {
     const c0 = Math.round(s.f), span = Math.ceil((w / 2 / k - SHELF_FEEL[theme].g1) / SHELF_FEEL[theme].g) + 3;
     for (const [i, c] of cases) if (Math.abs(i - c0) > span + 3 && i !== s.dragI) { c.dispose(); cases.delete(i); }
-    for (let i = Math.max(0, c0 - span); i <= Math.min(items.length - 1, c0 + span); i++) if (!cases.has(i)) { const c = maker.make(items[i], colour(items[i]), redraw); c.i = i; cases.set(i, c); songs.add(c.root); }
+    // a few new ones each frame, the nearest first, so filling a whole shelf never holds up a frame
+    const need = []; for (let i = Math.max(0, c0 - span); i <= Math.min(items.length - 1, c0 + span); i++) if (!cases.has(i)) need.push(i);
+    need.sort((a, b) => Math.abs(a - s.f) - Math.abs(b - s.f));
+    for (const i of need.splice(0, 4)) { const c = maker.make(items[i], colour(items[i]), redraw); c.i = i; cases.set(i, c); songs.add(c.root); }
     for (const [i, c] of cases) c.near(Math.abs(i - s.f) < NEAR || i === s.dragI);
+    return need.length > 0;
   }
   function paint(target = null) {
     const pr = target ? 1 : R.getPixelRatio(); sheen.material.uniforms.size.value.set(w * pr, h * pr);
@@ -125,7 +129,7 @@ export function createShelfView(host, { lip } = {}) {
     room.visible = false; songs.scale.y = -1; R.shadowMap.autoUpdate = false; R.setRenderTarget(mirror); R.setClearColor(0, 0); R.clear(); R.render(scene, cam);
     songs.scale.y = 1; room.visible = true; R.shadowMap.autoUpdate = true; R.setRenderTarget(null);
   }
-  function draw() { const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1 : 1.8; scene.environmentIntensity = dark ? .42 : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if (deal && blur) smear(blur); else paint(); }
+  function draw() { const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1.3 : 1.8; scene.environmentIntensity = dark ? .52 : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if (deal && blur) smear(blur); else paint(); }
 
   // Motion blur, the way a camera does it: several moments inside one frame, averaged.
   const N = 6; let blur = null, kit = null;
@@ -164,9 +168,9 @@ export function createShelfView(host, { lip } = {}) {
     // s: { f, tx, ty, dragI }; returns true while its own small motions go on
     frame(s, dt, real = dt) {
       if (deal && blur && real > .045 && ++slow > 2) { blur.free(); blur = null; }   // a slow machine: smooth beats blurred
-      last = s; if (!w) return false; sync(s); let busy = false;
+      last = s; if (!w) return false; const filling = sync(s); let busy = filling;
       for (const [i, c] of cases) { const to = i === hovered && s.dragI < 0 && Math.abs(i - s.f) >= .5 ? .9 : 0; c.lift = K.ease(c.lift ?? 0, 14, to, dt); if (Math.abs(c.lift - to) > .01) busy = true; }
-      if (deal) { deal.t += dt; if (deal.t > deal.end) { deal = null; blur?.free(); blur = null; } busy = true; }
+      if (deal) { if (!filling) deal.t += dt; if (deal.t > deal.end) { deal = null; blur?.free(); blur = null; } busy = true; }
       draw(); if (leaving.length && cases.size) letGo(); if (!busy) warm(); return busy;
     },
     pick(x, y) { const r = canvas.getBoundingClientRect(); if (!w || !last) return -1; ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), cam); const o = [...cases.values()].map(c => c.box), hit = ray.intersectObjects(o, true)[0]; if (!hit) return -1; let n = hit.object; for (;;) { const c = [...cases.values()].find(q => q.box === n); if (c) return c.i; n = n.parent; if (!n) return -1; } },
@@ -175,8 +179,8 @@ export function createShelfView(host, { lip } = {}) {
     zone() { const r = canvas.getBoundingClientRect(); return { left: 0, right: w, top: r.top + top - 270 * k, bottom: r.top + top + 40 * k }; },
     // The songs slide in along the board from its left end: the far end first, the one in front last.
     deal({ stagger = .024 } = {}) {
-      if (!last) return 0; sync(last); const f = SHELF_FEEL[theme], shown = [...cases.keys()].map(i => [i, shelfPose(i - last.f, f).x]).filter(([, x]) => Math.abs(x) < w / 2 / k + 60).sort((a, b) => b[1] - a[1]);
-      const at = new Map(); [...cases.keys()].forEach(i => at.set(i, 0)); const st = Math.min(stagger, .34 / Math.max(1, shown.length)); shown.forEach(([i], n) => at.set(i, n * st));
+      if (!last) return 0; sync(last); const f = SHELF_FEEL[theme], c0 = Math.round(last.f), all = items.map((_, i) => i).filter(i => Math.abs(i - c0) < 80), shown = all.map(i => [i, shelfPose(i - last.f, f).x]).filter(([, x]) => Math.abs(x) < w / 2 / k + 60).sort((a, b) => b[1] - a[1]);
+      const at = new Map(); all.forEach(i => at.set(i, 0)); const st = Math.min(stagger, .34 / Math.max(1, shown.length)); shown.forEach(([i], n) => at.set(i, n * st));
       slow = 0; deal = { t: 0, at, end: shown.length * st + DEAL + .4 }; try { blur = blurKit(); } catch { blur = null; } return shown.length;
     },
     // A picture of what is inside a case (or the album itself), for the one in your hand.

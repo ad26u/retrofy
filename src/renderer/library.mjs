@@ -27,7 +27,6 @@ function check(r) {
 function showEmpty(text) {
   $('lib-empty').hidden = !text;
   $('lib-empty').textContent = text || '';
-  $('lib-panel').hidden = !!text;
 }
 
 function fillSelect() {
