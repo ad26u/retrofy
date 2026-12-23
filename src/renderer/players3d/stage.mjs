@@ -29,6 +29,8 @@ export function createStage(host) {
   if (!canRun3D()) return null;
   const canvas = document.createElement('canvas');
   canvas.className = 'gl3d';
+  const ROOM = { top: .6, side: .14, bottom: .1 };
+  Object.assign(canvas.style, { inset: 'auto', left: `${-ROOM.side * 100}%`, top: `${-ROOM.top * 100}%`, width: `${(1 + ROOM.side * 2) * 100}%`, height: `${(1 + ROOM.top + ROOM.bottom) * 100}%` });
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch { return null; }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -102,8 +104,10 @@ export function createStage(host) {
     if (!w || !h) return;
     // sharp enough for its size: in focus the box is scaled up 1.5x, so it draws more pixels only then
     renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * (inFocus() ? 1.6 : 1.05), 3));
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.updateProjectionMatrix();
+    // The picture reaches past the box (most of all above it), so an open lid or a song coming in is never cut off.
+    const W = Math.round(w * (1 + ROOM.side * 2)), H = Math.round(h * (1 + ROOM.top + ROOM.bottom));
+    renderer.setSize(W, H, false);
+    camera.aspect = w / h; camera.setViewOffset(w, h, -Math.round(w * ROOM.side), -Math.round(h * ROOM.top), W, H);
     fit();
   }
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(size) : null;
@@ -306,7 +310,7 @@ export function createStage(host) {
       const r = canvas.getBoundingClientRect();
       if (!dev?.seatPoint || !r.width) return r;
       const p = dev.body.localToWorld(dev.seatPoint.clone()).project(camera);
-      const x = r.left + (p.x + 1) / 2 * r.width, y = r.top + (1 - p.y) / 2 * r.height, s = Math.min(r.width, r.height) * .34;
+      const x = r.left + (p.x + 1) / 2 * r.width, y = r.top + (1 - p.y) / 2 * r.height, s = Math.min(r.width / (1 + ROOM.side * 2), r.height / (1 + ROOM.top + ROOM.bottom)) * .34;
       return new DOMRect(x - s / 2, y - s / 2, s, s);
     },
     // For frame-by-frame checks: run the player forward by `sec` in small steps and draw once.
