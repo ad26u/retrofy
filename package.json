@@ -1,7 +1,7 @@
 {
   "name": "retrofy",
   "productName": "Retrofy",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Retro-era Spotify player",
   "main": "src/main/main.js",
   "type": "commonjs",
