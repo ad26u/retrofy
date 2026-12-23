@@ -29,7 +29,7 @@ export function createStage(host) {
   if (!canRun3D()) return null;
   const canvas = document.createElement('canvas');
   canvas.className = 'gl3d';
-  const ROOM = { top: .6, side: .14, bottom: .1 };
+  const ROOM = { top: .6, side: .14, bottom: .24 };
   Object.assign(canvas.style, { inset: 'auto', left: `${-ROOM.side * 100}%`, top: `${-ROOM.top * 100}%`, width: `${(1 + ROOM.side * 2) * 100}%`, height: `${(1 + ROOM.top + ROOM.bottom) * 100}%` });
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch { return null; }
