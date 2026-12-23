@@ -1,6 +1,7 @@
 // The row of real 3D crates under the shelf: one crate per playlist (or album), a few at a time.
-// Hover lifts a crate, a click or dragging it up onto the shelf puts its songs on the shelf: the crate
-// rises toward the shelf and comes back down empty, while the one that was up there fills again.
+// Hover lifts a crate, a click or dragging it up onto the shelf puts its songs on the shelf: they are lifted out
+// of the crate together (take) and the shelf carries them on from there; the ones that were up there come back
+// to their own crate and are lowered into it (refill). The crates themselves stay where they stand.
 // The canvas reaches up over the shelf's lip so a crate can be carried up there; only the band the crates
 // stand in takes the mouse, through plain buttons laid over each crate (also what the keyboard reaches).
 import { THREE, spring } from './kit.mjs';
@@ -44,7 +45,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 1000);
   camera.position.set(0, 58, 146); camera.lookAt(0, 13, 0);
 
-  let theme = 'vinyls', lists = [], page = 0, activeId = null, slots = [], raf = 0, last = 0, w = 0, h = 0, dragging = null, rebuildAfterFlight = 0;
+  let theme = 'vinyls', lists = [], page = 0, activeId = null, slots = [], raf = 0, last = 0, w = 0, h = 0, dragging = null;
   const pages = () => Math.max(1, Math.ceil(lists.length / PAGE));
 
   // ---------- size: the camera frames the band; the canvas reaches REACH px above it ----------
@@ -70,20 +71,48 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
     const shown = lists.slice(page * PAGE, page * PAGE + PAGE);
     const x0 = -STEP * (PAGE - 1) / 2;
     shown.forEach((l, i) => {
-      const root = buildCrate(theme, { ...l, on: l.id === activeId }, page * PAGE + i, wake);
+      const full = l.id !== activeId, root = buildCrate(theme, { ...l, on: !full }, page * PAGE + i, wake);
       const holder = new THREE.Group(); holder.add(root); scene.add(holder);
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'crate-hit';
       btn.setAttribute('aria-label', l.id === activeId ? `${l.name} (on the shelf)` : `Put ${l.name} on the shelf`);
       btn.title = l.name;
       hits.appendChild(btn);
-      const s = { list: l, root: holder, btn, x: x0 + i * STEP, ry: (i - 1) * .06, lift: { x: 0, v: 0 }, dx: { x: 0, v: 0 }, dy: { x: 0, v: 0 }, fly: 0, hover: false };
+      const s = { list: l, root: holder, btn, x: x0 + i * STEP, ry: (i - 1) * .06, lift: { x: 0, v: 0 }, dx: { x: 0, v: 0 }, dy: { x: 0, v: 0 }, up: 0, move: null, full, busy: false, hover: false };
       holder.position.set(s.x, 0, 0); holder.rotation.y = s.ry;
       wire(s); slots.push(s);
     });
     prev.hidden = next.hidden = pages() < 2;
     prev.disabled = page === 0; next.disabled = page >= pages() - 1;
     place(); wake();
+  }
+
+  // give one crate its songs (or take them away) without touching the others
+  function rebuild(s, full, up = 0) {
+    const old = s.root.children[0]; if (old) { s.root.remove(old); dispose(old); }
+    s.full = full; s.up = up; s.root.add(buildCrate(theme, { ...s.list, on: !full }, page * PAGE + slots.indexOf(s), wake)); wake();
+  }
+  // every crate that isn't in the middle of something: full, except the one whose songs are on the shelf
+  function settle() {
+    for (const s of slots) {
+      const on = s.list.id === activeId;
+      s.btn.setAttribute('aria-label', on ? `${s.list.name} (on the shelf)` : `Put ${s.list.name} on the shelf`);
+      if (!s.busy && s.full === on) rebuild(s, !on);
+    }
+    place(); wake();
+  }
+  // where the front song of a crate is on the page once it is lifted clear, for the shelf to take over from
+  function spot(s, up = 1) {
+    const c = s.root.children[0]?.userData, q = c?.poses[0]; if (!q || !w) return null;
+    s.root.updateMatrixWorld(true);
+    const at = y => toBand(new THREE.Vector3(q.at.x, q.at.y + up * c.clear, q.at.z).add(new THREE.Vector3(0, y, 0).applyEuler(new THREE.Euler(q.rx, 0, 0))).applyMatrix4(s.root.matrixWorld).project(camera));
+    const r = host.getBoundingClientRect(), a = at(0), b = at(c.tall);
+    return { x: r.left + a.x, y: r.top + a.y, h: Math.hypot(a.x - b.x, a.y - b.y), ry: s.root.rotation.y, poses: c.poses };
+  }
+  // the songs of one crate go up (out of it) or down (into it)
+  function carry(s, to, secs) {
+    s.move?.done(false);
+    return new Promise(res => { s.move = { from: s.up, to, t: 0, secs, done: ok => { s.move = null; res(ok); } }; wake(); });
   }
 
   // pixels per world unit at the crates, for dragging by hand
@@ -100,7 +129,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
       const W = 36 / 2, H = 34;
       const a = toBand(new THREE.Vector3(s.x - W, 0, 17).project(camera)), b = toBand(new THREE.Vector3(s.x + W, H, -17).project(camera));
       Object.assign(s.btn.style, { left: `${Math.min(a.x, b.x)}px`, top: `${Math.max(0, Math.min(a.y, b.y))}px`, width: `${Math.abs(b.x - a.x)}px`, height: `${Math.max(a.y, b.y) - Math.max(0, Math.min(a.y, b.y))}px` });
-      if (s.list.id === activeId) {
+      if (s.list.id === activeId && !s.busy) {
         const t = toBand(new THREE.Vector3(s.x + s.dx.x, 21 + s.lift.x + s.dy.x, 6).project(camera));
         tag.style.left = `${t.x}px`; tag.style.top = `${t.y}px`; tagged = true;
       }
@@ -147,7 +176,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
 
   function pick(s) {
     if (s.list.id === activeId) { s.lift.v += 40; wake(); return; }   // already up there: a little hop
-    s.fly = 0.0001; wake();
+    s.lift.v += 26; wake();
     onPick(s.list, s.btn.getBoundingClientRect());
   }
 
@@ -155,16 +184,14 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
   function tick(now) {
     raf = 0;
     const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60; last = now;
-    let busy = false;
+    let busy = false; const landed = [];
     for (const s of slots) {
-      if (s.fly > 0) {                           // up to the shelf, then back down empty
-        s.fly += dt / .9;
-        const u = Math.min(1, s.fly), up = Math.sin(Math.PI * u);
-        s.root.position.set(s.x + s.dx.x * (1 - u), up * 34 + s.dy.x * (1 - u), -up * 30);
-        s.root.rotation.set(-up * .25, s.ry, 0);
-        if (u >= 1) { s.fly = 0; s.dx.x = s.dy.x = 0; s.lift.x = 0; if (rebuildAfterFlight) { clearTimeout(rebuildAfterFlight); rebuildAfterFlight = 0; build(); return; } }
-        busy = true; continue;
+      if (s.move) {
+        const m = s.move; m.t = Math.min(1, m.t + dt / m.secs);
+        const e = m.t * m.t * m.t * (m.t * (m.t * 6 - 15) + 10); s.up = m.from + (m.to - m.from) * e;   // starts and stops softly
+        busy = true; if (m.t >= 1) landed.push(m);
       }
+      const g = s.root.children[0]?.userData; if (g?.songs) g.songs.position.y = s.up * g.clear;
       const held = dragging?.s === s && dragging.moved;
       spring(s.lift, s.hover || held ? 5 : 0, dt, 2.2, .6);
       if (!held) { spring(s.dx, 0, dt, 1.6, .7); spring(s.dy, 0, dt, 1.6, .7); }
@@ -177,6 +204,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
     const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1.1 : 1.9; scene.environmentIntensity = dark ? .45 : .9;
     renderer.render(scene, camera);
     place();
+    landed.forEach(m => m.done(true));
     if (busy && !document.hidden) raf = requestAnimationFrame(tick); else last = 0;
   }
   function wake() { if (!raf && w) raf = requestAnimationFrame(tick); }
@@ -197,19 +225,33 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
     },
     setActive(id) {
       if (id === activeId) return;
-      activeId = id;
-      // the crate going up finishes its trip first; the page is rebuilt when it lands (or soon, if nothing is drawing)
-      if (slots.some(s => s.fly > 0)) { clearTimeout(rebuildAfterFlight); rebuildAfterFlight = setTimeout(() => { rebuildAfterFlight = 0; build(); }, 2500); }
-      else build();
+      activeId = id; settle();
     },
+    // ---------- songs on their way ----------
+    // From here to end() these two crates are moved by hand, not snapped to full or empty.
+    begin(oldId, newId) { for (const s of slots) if (s.list.id === oldId || s.list.id === newId) s.busy = true; },
+    spot(id) { const s = slots.find(x => x.list.id === id); if (!s) return null; if (!s.full) { rebuild(s, true, 1); s.root.children[0].userData.songs.visible = false; } return spot(s); },
+    // lift the songs out: resolves with where they are, and they are gone from the crate from the next frame on
+    async take(id) {
+      const s = slots.find(x => x.list.id === id); if (!s || !s.full) return null;
+      if (!await carry(s, 1, .3)) return null;
+      const at = spot(s); s.root.children[0].userData.songs.visible = false; s.full = false; wake(); return at;
+    },
+    // the songs have arrived over their crate: lower them into it
+    async refill(id) {
+      const s = slots.find(x => x.list.id === id); if (!s) return;
+      if (!s.full) rebuild(s, true, 1);
+      s.up = 1; s.root.children[0].userData.songs.visible = true; await carry(s, 0, .36); s.busy = false; settle();
+    },
+    end(id) { for (const s of slots) if (!id || s.list.id === id) s.busy = false; settle(); },
     // new covers for one list (they arrive after the crate is shown)
     setTracks(id, tracks) {
       const l = lists.find(x => x.id === id); if (!l) return;
       l.tracks = tracks;
       const s = slots.find(x => x.list.id === id);
-      if (!s || s.fly > 0) return;
-      const i = slots.indexOf(s);
-      const old = s.root.children[0]; if (old) { s.root.remove(old); dispose(old); } s.root.add(buildCrate(theme, { ...l, on: l.id === activeId }, page * PAGE + i, wake)); wake();
+      if (!s) return;
+      s.list = l; if (s.busy || !s.full) return;
+      rebuild(s, true);
     },
     showPageOf(id) { const i = lists.findIndex(l => l.id === id); if (i >= 0 && Math.floor(i / PAGE) !== page) { page = Math.floor(i / PAGE); build(); } },
     visible() { return slots.map(s => s.list); },

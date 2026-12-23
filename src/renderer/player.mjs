@@ -5,7 +5,7 @@ import { now, refreshLibraryBackground } from './bgController.mjs';
 import { deck } from './deckController.mjs';
 import { playSound } from './sounds.mjs';
 import { currentLine } from './lyrics.mjs';
-import { renderLyricsList, markLyrics } from './lyricsView.mjs';
+import { renderLyricsList, markLyrics, singMs } from './lyricsView.mjs';
 import { state, stackApi, selectedTrack } from './library.mjs';
 import { eraOf } from './eras.mjs';
 
@@ -45,7 +45,7 @@ function render(st) {
     $('now-label').textContent = 'Nothing playing';
     const era = eraOf(document.body.dataset.theme);
     $('np-title').textContent = era.empty; $('np-artist').textContent = era.hint;
-    deckUri = null; stackApi()?.markPlaying?.(null); deck.setTrack(null); wall().set(null); deck.setPlaying(false); deck.setLcd('Retrofy');
+    deckUri = null; stackApi()?.markPlaying?.(null); deck.setTrack(null); wall().set(null); deck.setPlaying(false); $('lyrics').classList.remove('run'); deck.setLcd('Retrofy');
     $('p-pos').textContent = '0:00'; $('p-dur').textContent = '0:00';
     setFill(0);
     sample = null;
@@ -55,7 +55,7 @@ function render(st) {
   $('now-label').textContent = `Now playing · ${st.track.name} — ${st.track.artists}`;
   $('np-title').textContent = st.track.name; $('np-artist').textContent = st.track.artists;
   if (st.track.uri !== deckUri) { deckUri = st.track.uri; deck.setTrack(st.track); stackApi()?.markPlaying?.(deckUri); wall().set(st.track.imageUrl); }
-  deck.setPlaying(!!st.isPlaying);
+  deck.setPlaying(!!st.isPlaying); $('lyrics').classList.toggle('run', !!st.isPlaying);
   deck.setLcd(`${st.isPlaying ? '▶' : '❚❚'} ${st.track.name} — ${st.track.artists}`);
   $('p-dur').textContent = formatTime(st.durationMs);
   updatePlayButton();
@@ -76,6 +76,7 @@ async function loadLyrics(track) {
   const key = track ? track.uri : null;
   if (key === lyrKey) return;
   lyrKey = key;
+  $('lyr-song').textContent = track ? `${track.name} — ${track.artists}` : '';
   showLyrics({ kind: track ? 'loading' : 'none', lines: [] });
   if (!track || !aero.lyrics) return;
   const r = await aero.lyrics.get(track);
@@ -89,7 +90,7 @@ function renderLyrics(posMs) {
   const i = Math.max(0, currentLine(lyr.lines, posMs));
   if (i === lastIdx) return;
   lastIdx = i;
-  markLyrics(box, i);
+  markLyrics(box, i, { ms: singMs(lyr.lines, i), into: posMs - lyr.lines[i].t });
 }
 
 window.addEventListener('resize', () => { if (lastIdx !== null) markLyrics($('lyrics'), lastIdx); });
@@ -220,7 +221,7 @@ export function initPlayer({ onAuthLost: authLost, playSelected, onListen: liste
     if (!hasPlayback()) { onPlaySelected(); return; }
     if (sample) {
       sample = { ...sample, progressMs: displayProgress(sample, Date.now()), isPlaying: !sample.isPlaying, sampledAt: Date.now(), corr: 0 };
-      deck.setPlaying(sample.isPlaying);
+      deck.setPlaying(sample.isPlaying); $('lyrics').classList.toggle('run', sample.isPlaying);
       updatePlayButton();
     }
     act(() => aero.player.toggle());

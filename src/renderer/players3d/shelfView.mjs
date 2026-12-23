@@ -11,7 +11,11 @@ const U = 10;                    // px per unit at scale 1
 const FAR = 150, EYE = 25;       // how far the camera stands, and how high above the board (units)
 const FRONT = 11, BACK = -29;    // the board's front and back edge
 const NEAR = 2;                  // cases this close to the front get a sharp cover and what's inside
-const DEAL = .36;                // seconds one case takes to slide in
+// Putting a playlist up (seconds): the songs are carried as one stack, set down, and spread out from behind the front one.
+const FLY = .72, OPEN = .66, SLIDE = .6, FAN = .2, PULL = FLY + .16, WHOLE = PULL + .52, HELD = 4;   // HELD: how many you see in the stack
+const LEAVE = 1.65;              // the way back is the same, that much faster
+const soft = (a, b, u) => { const x = clamp((u - a) / (b - a)); return x * x * x * (x * (x * 6 - 15) + 10); };
+const settleOut = u => 1 - Math.pow(1 - clamp(u), 3.6);
 
 // ---------- the boards ----------
 function oak() {
@@ -52,7 +56,7 @@ function board(theme) {
   return { g, H, gloss };
 }
 
-export function createShelfView(host, { lip } = {}) {
+export function createShelfView(host, { below = () => 0 } = {}) {
   const canvas = document.createElement('canvas'); canvas.className = 'shelf-gl'; canvas.setAttribute('aria-hidden', 'true');
   let R; try { R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch { return null; }
   R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.02; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.autoClear = false;
@@ -67,7 +71,7 @@ export function createShelfView(host, { lip } = {}) {
   wall.material.onBeforeCompile = q => { q.vertexShader = q.vertexShader.replace('void main() {', 'varying float wy;\nvoid main() {\nwy = position.y + 30.;'); q.fragmentShader = q.fragmentShader.replace('void main() {', 'varying float wy;\nvoid main() {').replace('opacity * (', 'opacity * smoothstep( -24., -7., wy ) * ('); };
   wall.receiveShadow = true; room.add(wall);
 
-  let theme = null, maker = null, plank = null, items = [], cases = new Map(), playing = null, w = 0, h = 0, k = 1, top = 0, last = null, hovered = -1, deal = null, slow = 0, want = 0;
+  let theme = null, maker = null, plank = null, items = [], cases = new Map(), playing = null, w = 0, h = 0, k = 1, top = 0, last = null, hovered = -1, deal = null, out = null, away = false, slow = 0, want = 0;
   const colour = t => colorFor(theme, t);
   const redraw = () => { if (!want) want = requestAnimationFrame(() => { want = 0; if (last) draw(); }); };
 
@@ -79,7 +83,7 @@ export function createShelfView(host, { lip } = {}) {
   function dispose(o) { o.traverse(m => { m.geometry?.dispose?.(); for (const q of [].concat(m.material || [])) { for (const n in q) if (q[n]?.isTexture) q[n].dispose(); q.dispose?.(); } }); }
   function size(scale) {
     k = scale; const r = host.getBoundingClientRect(); if (!r.width) return;
-    w = r.width; h = Math.round(r.bottom + 60 * k); top = r.top + r.height * .752;       // the board's top, where the drawn shelf had it
+    w = r.width; h = Math.round(Math.max(r.bottom + 60 * k, below() || 0)); top = r.top + r.height * .752;       // the board's top, where the drawn shelf had it
     canvas.style.height = `${h}px`; canvas.style.top = `${-r.top}px`;
     R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); R.setSize(w, h, false);
     const pr = R.getPixelRatio(); mirror.setSize(Math.ceil(w * pr / 2), Math.ceil(h * pr / 2)); sheen.material.uniforms.size.value.set(w * pr, h * pr);
@@ -91,18 +95,57 @@ export function createShelfView(host, { lip } = {}) {
     const l = -w / 2 * u - ex * n / FAR, r = w / 2 * u - ex * n / FAR, t = (top * u) - ey * n / FAR, b = t - h * u;
     cam.projectionMatrix.makePerspective(l, r, t, b, n, cam.far); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
-  const ease = u => 1 - Math.pow(1 - clamp(u), 4);
+  // A spot on the page (px) as a place in the room, z units in front of the shelf's middle.
+  function placeAt(X, Y, z) {
+    const f = (FAR - z) / FAR, { x: ex, y: ey } = cam.position;
+    return [ex + ((X - w / 2) / (U * k) - ex) * f, ey + ((top - Y) / (U * k) - ey) * f];
+  }
+  // The stack on its way between a crate and the shelf. It comes up in front of the board, over its edge, and is
+  // set down where the front song stands: never through the wood. at: where it was lifted out of the crate.
+  const Z0 = () => FRONT + 12 + maker.D;
+  function route(at) {
+    const z = Z0(), a = at || { x: -260 * k, y: h - 40, h: 100 * k, ry: 0, poses: null };
+    return { ...a, z, size: a.h / (maker.H * U * k * FAR / (FAR - z)) };
+  }
+  const E = new THREE.Euler(), O = new THREE.Vector3(), LAID = [{ dx: 0, dy: 0, dz: 0, rx: -.24, rz: 0 }, { dx: .5, dy: .5, dz: -3.4, rx: -.2, rz: .025 }, { dx: -.5, dy: 1, dz: -6.8, rx: -.15, rz: -.025 }, { dx: .5, dy: 1.5, dz: -10, rx: -.1, rz: .025 }];
+  // One case at time t of the trip (0: lifted out of the crate, WHOLE: standing on the shelf). n: its place in the stack.
+  function carried(c, i, i0, p, n, many, rt, t) {
+    const o = c.root, u = clamp(t / FLY), a = 1 - p.pull;
+    if (n && n >= HELD && t < OPEN) { o.visible = false; return; }
+    o.visible = true;
+    if (!n || (n < HELD && t < FLY)) {
+      const [x0, y0] = placeAt(rt.x, rt.y, rt.z), go = soft(0, .92, u), up = soft(0, .7, u), over = soft(.5, .94, u), down = soft(.66, 1, u), sc = rt.size + (1 - rt.size) * soft(.02, .8, u);
+      const x = x0 * (1 - go), y = y0 + (5 - y0) * up - 5 * down, z = rt.z + (5.4 - rt.z) * over, q = (rt.poses || LAID)[n] || LAID[n], loose = 1 - soft(0, .5, u), swing = Math.sin(Math.PI * clamp(u * 1.08));
+      const rock = t > FLY ? .035 * Math.exp(-7 * (t - FLY)) * Math.sin(17 * (t - FLY)) : 0;
+      const rx = q.rx * loose - .055 * soft(.6, 1, u) - swing * .05 - rock, ry = (rt.ry || 0) * loose + swing * clamp(x0 / 90, -1, 1) * -.16, rz = swing * clamp(x0 / 90, -1, 1) * .05;
+      // behind the front song: loose as they lay in the crate, then squared up, then stepping back and turning where nobody sees
+      const back = soft(.74, .92, u), turn = soft(.88, 1, u);
+      O.set(q.dx * loose, q.dy * loose, q.dz * loose - maker.D * 1.04 * n * (1 - loose)).multiplyScalar(sc).applyEuler(E.set(rx, ry, rz));
+      o.position.set(x + O.x * (1 - back), y + O.y * (1 - back), n ? (z + O.z) * (1 - back) - 13 * back : z + O.z);
+      o.rotation.set(rx * (1 - back * (n ? 1 : 0)), ry + (n ? p.ry * Math.PI / 180 * turn : 0), rz + q.rz * loose, 'YXZ'); o.scale.setScalar(sc);
+    }
+    if (n && t >= OPEN) {                                           // out from behind it, the far end first
+      const go = OPEN + FAN * (1 - n / many), s = settleOut((t - (n < HELD ? Math.max(FLY, go) : go)) / SLIDE);
+      if (t >= FLY || n >= HELD) { o.position.set(p.x / U * s, 0, a * -13 + (1 - a) * 5.4); o.rotation.set(0, p.ry * Math.PI / 180, 0, 'YXZ'); o.scale.setScalar(1); }
+      if (n >= HELD) o.visible = s > .002 || t > FLY + .1;
+    }
+    c.pull(p.pull * settleOut((t - PULL) / .5));
+  }
+  const order = (i, i0, last) => (i >= i0 ? i - i0 : last - i0 + (i0 - i));   // the ones to the right come first
   function pose(s, back = 0) {
-    const f = SHELF_FEEL[theme], from = -(w / 2 / (U * k) + 22);
+    const f = SHELF_FEEL[theme], i0 = Math.round(s.f), many = Math.max(1, cases.size - 1);
     for (const [i, c] of cases) {
       const p = shelfPose(i - s.f, f), a = 1 - p.pull, o = c.root; c.lift = c.lift ?? 0;
-      let x = p.x / U; if (deal) { const e = ease((deal.t - back - (deal.at.get(i) ?? 0)) / DEAL); x = from + (x - from) * e; }
+      c.taken(i === s.dragI || (!!playing && items[i]?.uri === playing));
+      if (deal) { carried(c, i, i0, p, order(i, i0, items.length - 1), many, deal.route, deal.t - back); continue; }
       // it stands on the board: in front it comes to the edge and leans back a touch; the others stand turned, spine out
-      o.position.set(x, c.lift, a * -13 + (1 - a) * 5.4); o.rotation.set(-.055 * p.pull, p.ry * Math.PI / 180, 0, 'YXZ');
-      o.visible = i !== s.dragI || true; c.pull(p.pull * (deal ? ease((deal.t - .3) / .4) : 1)); c.taken(i === s.dragI || (!!playing && items[i]?.uri === playing));
+      o.visible = true; o.scale.setScalar(1); o.position.set(p.x / U, c.lift, a * -13 + (1 - a) * 5.4); o.rotation.set(-.055 * p.pull, p.ry * Math.PI / 180, 0, 'YXZ');
+      c.pull(p.pull);
     }
+    if (out) for (const [i, c] of out.cases) carried(c, i, out.i0, shelfPose(i - out.i0, f), order(i, out.i0, out.last), Math.max(1, out.cases.size - 1), out.route, out.t + back * LEAVE);
   }
   function sync(s) {
+    if (away) return false;                          // gathered up: nothing stands here until the next songs come
     const c0 = Math.round(s.f), span = Math.ceil((w / 2 / k - SHELF_FEEL[theme].g1) / SHELF_FEEL[theme].g) + 3;
     for (const [i, c] of cases) if (Math.abs(i - c0) > span + 3 && i !== s.dragI) { c.dispose(); cases.delete(i); }
     // a few new ones each frame, the nearest first, so filling a whole shelf never holds up a frame
@@ -117,43 +160,50 @@ export function createShelfView(host, { lip } = {}) {
     R.setRenderTarget(target); R.setClearColor(0, 0); R.clear();
     R.render(scene, cam);
   }
+  // Pictures drawn on the way to the screen hold finished colours, exactly as the screen would get them: clear cases
+  // then look the same moving, mirrored and standing still (and no material has to be prepared a second time).
+  const finished = t => { t.isXRRenderTarget = true; t.texture.colorSpace = THREE.SRGBColorSpace; return t; };
   // What a glossy board mirrors: the songs upside down, drawn small (so it is a little soft) and laid on its top.
-  const mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+  const mirror = finished(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
   const sheen = new THREE.Mesh(new THREE.PlaneGeometry(330, FRONT - BACK - .8).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: { t: { value: mirror.texture }, size: { value: new THREE.Vector2(1, 1) }, k: { value: 0 } }, transparent: true, premultipliedAlpha: true, depthWrite: false,
     vertexShader: 'varying float z;void main(){z=position.z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform sampler2D t;uniform vec2 size;uniform float k;varying float z;void main(){vec2 p=gl_FragCoord.xy/size,o=1.6/size;vec4 c=(texture2D(t,p)*2.+texture2D(t,p+o)+texture2D(t,p-o)+texture2D(t,p+vec2(o.x,-o.y))+texture2D(t,p+vec2(-o.x,o.y)))/6.;float a=c.a*k;gl_FragColor=vec4(c.rgb/max(c.a,1e-3),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb*a,a);}',
+    fragmentShader: 'uniform sampler2D t;uniform vec2 size;uniform float k;varying float z;void main(){vec2 p=gl_FragCoord.xy/size,o=1.6/size;vec4 c=(texture2D(t,p)*2.+texture2D(t,p+o)+texture2D(t,p-o)+texture2D(t,p+vec2(o.x,-o.y))+texture2D(t,p+vec2(-o.x,o.y)))/6.;float a=c.a*k;gl_FragColor=vec4(c.rgb/max(c.a,1e-3)*a,a);}', toneMapped: false,
   })); sheen.position.set(0, .03, (FRONT + BACK) / 2); sheen.renderOrder = 3; room.add(sheen);
   function reflect() {
     sheen.visible = !!plank.gloss; if (!plank.gloss) return; sheen.material.uniforms.k.value = plank.gloss;
+    const under = songs.children.filter(o => o.visible && o.position.y < -.3); under.forEach(o => { o.visible = false; });   // still below the board: not in its mirror
     room.visible = false; songs.scale.y = -1; R.shadowMap.autoUpdate = false; R.setRenderTarget(mirror); R.setClearColor(0, 0); R.clear(); R.render(scene, cam);
-    songs.scale.y = 1; room.visible = true; R.shadowMap.autoUpdate = true; R.setRenderTarget(null);
+    under.forEach(o => { o.visible = true; }); songs.scale.y = 1; room.visible = true; R.shadowMap.autoUpdate = true; R.setRenderTarget(null);
   }
-  function draw() { const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1.3 : 1.8; scene.environmentIntensity = dark ? .52 : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if (deal && blur) smear(blur); else paint(); }
+  function draw() { const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1.3 : 1.8; scene.environmentIntensity = dark ? .52 : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if ((deal || out) && blur) smear(blur); else paint(); }
 
   // Motion blur, the way a camera does it: several moments inside one frame, averaged.
   const N = 6; let blur = null, kit = null;
   function blurKit(W = Math.ceil(w), H = Math.ceil(h)) {   // it is moving: one pixel per pixel is plenty
     if (kit) { kit.one.setSize(W, H); kit.sum.setSize(W, H); return kit; }
     const o = { type: THREE.HalfFloatType, samples: 4 };
-    const one = new THREE.WebGLRenderTarget(W, H, o), sum = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false });
+    const one = finished(new THREE.WebGLRenderTarget(W, H, o)), sum = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false });
     const q = new THREE.Scene(), oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), vs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
-    const add = new THREE.ShaderMaterial({ uniforms: { t: { value: one.texture } }, vertexShader: vs, fragmentShader: `uniform sampler2D t;varying vec2 u;void main(){gl_FragColor=min(texture2D(t,u),vec4(12.))/${N}.;}`, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, toneMapped: false });
-    const show = new THREE.ShaderMaterial({ uniforms: { t: { value: sum.texture } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t;varying vec2 u;void main(){vec4 c=texture2D(t,u);gl_FragColor=vec4(c.rgb/max(c.a,1e-4),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb*c.a,c.a);}', blending: THREE.NoBlending, depthTest: false, depthWrite: false });
+    const add = new THREE.ShaderMaterial({ uniforms: { t: { value: one.texture } }, vertexShader: vs, fragmentShader: `uniform sampler2D t;varying vec2 u;void main(){gl_FragColor=clamp(texture2D(t,u),0.,1.)/${N}.;}`, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, toneMapped: false });
+    const show = new THREE.ShaderMaterial({ uniforms: { t: { value: sum.texture } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t;varying vec2 u;void main(){gl_FragColor=texture2D(t,u);}', toneMapped: false, blending: THREE.NoBlending, depthTest: false, depthWrite: false });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), add); m.frustumCulled = false; q.add(m);
     return kit = { one, sum, q, oc, m, add, show, free() { one.setSize(1, 1); sum.setSize(1, 1); } };
   }
   // The blur draws into a picture first, which the graphics card has to prepare for: done once, while nothing moves.
   let warmed = null;
   function warm() {
-    if (warmed === theme || deal || !last || !cases.size) return; warmed = theme;
-    (window.requestIdleCallback || setTimeout)(() => { if (deal || !last) return; try { const b = blurKit(64, 32); smear(b); b.free(); draw(); } catch { /* it will do it when needed */ } });
+    if (warmed === theme || deal || out || !last || !cases.size) return; warmed = theme;
+    (window.requestIdleCallback || setTimeout)(() => { if (deal || out || !last) return; try { const b = blurKit(64, 32); smear(b); b.free(); draw(); } catch { /* it will do it when needed */ } });
   }
   function smear(blur) {
     R.setRenderTarget(blur.sum); R.setClearColor(0, 0); R.clear();
-    for (let n = 0; n < N; n++) { pose(last, n / N * .02); paint(blur.one); R.shadowMap.autoUpdate = false; R.setRenderTarget(blur.sum); blur.m.material = blur.add; R.render(blur.q, blur.oc); }
+    for (let n = 0; n < N; n++) { pose(last, n / N * .011); paint(blur.one); R.shadowMap.autoUpdate = false; R.setRenderTarget(blur.sum); blur.m.material = blur.add; R.render(blur.q, blur.oc); }
     R.shadowMap.autoUpdate = true; R.setRenderTarget(null); R.clear(); blur.m.material = blur.show; R.render(blur.q, blur.oc);
   }
+
+  // the ones that were taken off the shelf are back at their crate
+  function home() { if (!out) return; const o = out; out = null; o.cases.forEach(c => { songs.remove(c.root); leaving.push(c); }); o.done(); }
 
   const ray = new THREE.Raycaster(), P = new THREE.Vector3();
   const box = i => { const c = cases.get(i); if (!c) return null; c.root.updateMatrixWorld(); let a = 1e9, b = 1e9, x = -1e9, y = -1e9; const r = canvas.getBoundingClientRect(); for (const sx of [-1, 1]) for (const sy of [0, 1]) { P.set(sx * maker.W / 2, sy * maker.H, maker.D / 2).applyMatrix4(c.root.matrixWorld).project(cam); const X = r.left + (P.x + 1) / 2 * r.width, Y = r.top + (1 - P.y) / 2 * r.height; a = Math.min(a, X); x = Math.max(x, X); b = Math.min(b, Y); y = Math.max(y, Y); } return new DOMRect(a, b, x - a, y - b); };
@@ -161,27 +211,34 @@ export function createShelfView(host, { lip } = {}) {
   return {
     canvas,
     get dealing() { return !!deal; },
-    setTheme(t) { if (t === theme) return; clear(); letGo(); maker?.dispose(); theme = t; maker = caseMaker(t); if (plank) { room.remove(plank.g); dispose(plank.g); } plank = board(t); room.add(plank.g); plank.g.traverse(m => { if (m.material?.envMapIntensity < 1) m.material.envMap = scene.environment; }); key.color.set({ vinyls: 0xffeed8, tokyo: 0xfff3e2 }[t] || 0xf6f9ff); },
-    setItems(list, { grow = false } = {}) { items = list; if (!grow) clear(); else for (const [i, c] of cases) if (items[i] !== c.track) { c.dispose(); cases.delete(i); } },
+    setTheme(t) { if (t === theme) return; home(); clear(); letGo(); maker?.dispose(); theme = t; maker = caseMaker(t); if (plank) { room.remove(plank.g); dispose(plank.g); } plank = board(t); room.add(plank.g); plank.g.traverse(m => { if (m.material?.envMapIntensity < 1) m.material.envMap = scene.environment; }); key.color.set({ vinyls: 0xffeed8, tokyo: 0xfff3e2 }[t] || 0xf6f9ff); },
+    setItems(list, { grow = false } = {}) { items = list; away = false; if (!grow) clear(); else for (const [i, c] of cases) if (items[i] !== c.track) { c.dispose(); cases.delete(i); } },
     resize(scale) { size(scale); if (last) redraw(); },
     markPlaying(uri) { playing = uri; if (last) redraw(); },
     // s: { f, tx, ty, dragI }; returns true while its own small motions go on
     frame(s, dt, real = dt) {
-      if (deal && blur && real > .045 && ++slow > 2) { blur.free(); blur = null; }   // a slow machine: smooth beats blurred
+      if ((deal || out) && blur && real > .045 && ++slow > 2) { blur.free(); blur = null; }   // a slow machine: smooth beats blurred
       last = s; if (!w) return false; const filling = sync(s); let busy = filling;
       for (const [i, c] of cases) { const to = i === hovered && s.dragI < 0 && Math.abs(i - s.f) >= .5 ? .9 : 0; c.lift = K.ease(c.lift ?? 0, 14, to, dt); if (Math.abs(c.lift - to) > .01) busy = true; }
-      if (deal) { if (!filling) deal.t += dt; if (deal.t > deal.end) { deal = null; blur?.free(); blur = null; } busy = true; }
-      draw(); if (leaving.length && cases.size) letGo(); if (!busy) warm(); return busy;
+      if (deal) { if (!filling || deal.t < OPEN * .9) deal.t += dt; if (deal.t > deal.end) deal = null; busy = true; }
+      if (out) { out.t -= dt * LEAVE; if (out.t <= 0) home(); busy = true; }
+      if (blur && !deal && !out) { blur.free(); blur = null; }
+      draw(); if (leaving.length && (cases.size || !out)) letGo(); if (!busy) warm(); return busy;
     },
     pick(x, y) { const r = canvas.getBoundingClientRect(); if (!w || !last) return -1; ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), cam); const o = [...cases.values()].map(c => c.box), hit = ray.intersectObjects(o, true)[0]; if (!hit) return -1; let n = hit.object; for (;;) { const c = [...cases.values()].find(q => q.box === n); if (c) return c.i; n = n.parent; if (!n) return -1; } },
     hover(i) { if (i === hovered) return false; hovered = i; return true; },
     rect: box,
     zone() { const r = canvas.getBoundingClientRect(); return { left: 0, right: w, top: r.top + top - 270 * k, bottom: r.top + top + 40 * k }; },
-    // The songs slide in along the board from its left end: the far end first, the one in front last.
-    deal({ stagger = .024 } = {}) {
-      if (!last) return 0; sync(last); const f = SHELF_FEEL[theme], c0 = Math.round(last.f), all = items.map((_, i) => i).filter(i => Math.abs(i - c0) < 80), shown = all.map(i => [i, shelfPose(i - last.f, f).x]).filter(([, x]) => Math.abs(x) < w / 2 / k + 60).sort((a, b) => b[1] - a[1]);
-      const at = new Map(); all.forEach(i => at.set(i, 0)); const st = Math.min(stagger, .34 / Math.max(1, shown.length)); shown.forEach(([i], n) => at.set(i, n * st));
-      slow = 0; deal = { t: 0, at, end: shown.length * st + DEAL + .4 }; try { blur = blurKit(); } catch { blur = null; } return shown.length;
+    // The songs are carried up from their crate as one stack, set down, and spread along the board.
+    deal({ from = null } = {}) {
+      if (!last || !items.length) return 0; look(last.tx, last.ty); sync(last);
+      slow = 0; deal = { t: 0, end: WHOLE + .1, route: route(from) }; try { blur = blurKit(); } catch { blur = null; } return items.length;
+    },
+    // ...and the other way: gathered behind the front one, picked up, and back down to where they came from.
+    leave(at, done = () => {}) {
+      if (!last || !cases.size) return false;
+      home(); look(last.tx, last.ty); out = { cases: new Map(cases), i0: Math.max(0, Math.min(items.length - 1, Math.round(last.f))), last: items.length - 1, t: deal ? Math.min(deal.t, WHOLE) : WHOLE, route: route(at), done };
+      cases.clear(); deal = null; away = true; hovered = -1; slow = 0; try { blur = blurKit(); } catch { blur = null; } return true;
     },
     // A picture of what is inside a case (or the album itself), for the one in your hand.
     still(i, W, H) {
@@ -192,6 +249,6 @@ export function createShelfView(host, { lip } = {}) {
       function shoot() { if (!live) return; const rt = R.getPixelRatio(); R.setPixelRatio(1); R.setSize(out.width, out.height, false); R.setRenderTarget(null); R.setClearColor(0, 0); R.clear(); R.render(s2, c2); const x = out.getContext('2d'); x.clearRect(0, 0, out.width, out.height); x.drawImage(canvas, 0, 0); R.setPixelRatio(rt); R.setSize(w, h, false); if (last) draw(); }
       shoot(); out._free = () => { live = false; c.dispose(); }; return out;
     },
-    destroy() { clear(); letGo(); maker?.dispose(); R.dispose(); canvas.remove(); },
+    destroy() { home(); clear(); letGo(); maker?.dispose(); R.dispose(); canvas.remove(); },
   };
 }

@@ -17,9 +17,22 @@ export function createCrateShelf({ host, makeRow, loadTracks, onPick }) {
   const known = new Map();       // source id -> covers
   let sources = [], active = null, busy = false, theme = null;
   const row = makeRow(host, {
-    onPick: (list, rect) => { const s = sources.find(x => x.id === list.id); if (!s) return; api.setActive(s.id); onPick(s, rect); },
+    onPick: (list, rect) => { const s = sources.find(x => x.id === list.id); if (!s) return; const trip = makeTrip(active, s.id); api.setActive(s.id); onPick(s, trip); },
     onPage: () => fill(),
   });
+
+  // The way from one crate to another, for whoever moves the songs: where the old ones go home to, and lifting
+  // the new ones out. Without a crate to go to (it is on another page) the places are null.
+  function makeTrip(oldId, newId) {
+    if (!row?.take) return null;
+    row.begin(oldId, newId);
+    return {
+      home: () => (oldId && oldId !== newId ? row.spot(oldId) : null),
+      refill: () => (oldId ? row.refill(oldId) : null),
+      take: () => row.take(newId),
+      end: () => row.end(newId),
+    };
+  }
 
   const asList = s => ({ id: s.id, name: s.name, count: Number.isFinite(s.count) ? s.count : null, tracks: known.get(s.id) || (s.imageUrl ? [{ name: s.name, artists: '', imageUrl: s.imageUrl }] : []) });
 

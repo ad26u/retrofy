@@ -44,16 +44,31 @@ function fillSelect() {
 
 const sourceCoverItem = s => ({ id: s.id, uri: null, name: s.name, artists: 'Playlist · press Play to start', imageUrl: s.imageUrl, durationMs: 0, isSourceCover: true });
 
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// The loaded songs go on the shelf: straight away, or carried there out of their crate.
+async function putUp(source, from) {
+  if (!from) { stack.setItems(state.tracks); return; }
+  await from.gone;
+  const at = state.source === source && state.tracks.length ? await from.take() : null;
+  if (state.source !== source) return;
+  stack.setItems(state.tracks);
+  from.end();
+  if (state.tracks.length) hooks.onDeal(stack.deal({ from: at }));
+}
+
 async function loadSource(source, { from = null } = {}) {
   state.source = source;
   state.tracks = [];
   state.nextOffset = null;
   $('bg-btn').hidden = source.kind === 'search';
   hooks.onSourceChange(source);
+  // a crate was picked: the songs on the shelf go back to theirs while the new ones are fetched
+  if (from) { from.gone = wait(stack.leave(from.home(), from.refill) ? 280 : 0); showEmpty(''); }
   if (!source.listable) {
     state.tracks = [sourceCoverItem(source)];
     showEmpty('');
-    stack.setItems(state.tracks);
+    await putUp(source, from);
     return;
   }
   const r = source.kind === 'search'
@@ -63,9 +78,8 @@ async function loadSource(source, { from = null } = {}) {
   state.tracks = r.tracks;
   state.nextOffset = r.nextOffset;
   if (source.kind !== 'search') hooks.onTracks(source.id, r.tracks);
-  showEmpty(r.tracks.length ? '' : source.kind === 'search' ? 'No songs found' : 'This playlist is empty');
-  stack.setItems(state.tracks);
-  if (from) hooks.onDeal(stack.deal());
+  await putUp(source, from);
+  if (state.source === source) showEmpty(r.tracks.length ? '' : source.kind === 'search' ? 'No songs found' : 'This playlist is empty');
 }
 
 async function loadMore() {
@@ -94,13 +108,13 @@ export function chooseSource(id, { from = null } = {}) {
   if (!s) return;
   if ($('source-select').value !== id) $('source-select').value = id;
   $('search-input').value = ''; state.query = ''; lastQuery = ''; state.lastSource = s;
-  loadSource(s, { from }).catch(() => showEmpty("Couldn't load this. Try again."));
+  loadSource(s, { from }).catch(() => { from?.end(); showEmpty("Couldn't load this. Try again."); });
 }
 
 export async function startLibrary({ onAuthLost }) {
   hooks.onAuthLost = onAuthLost;
   let view = null;
-  if (!stack && canRun3D()) { try { view = createShelfView($('scene')); } catch { view = null; } document.body.classList.toggle('gl-shelf', !!view); }
+  if (!stack && canRun3D()) { try { view = createShelfView($('scene'), { below: () => $('crates')?.getBoundingClientRect().bottom - 30 }); } catch { view = null; } document.body.classList.toggle('gl-shelf', !!view); }
   if (!stack) stack = createShelf3d({
     view,
     host: $('library'), scene: $('scene'), recs: $('recs'),

@@ -79,12 +79,15 @@ export function buildCrate(theme, list, i, onTex = () => {}) {
   const [lw, lh, ly, lz] = c.lab, q = grp(root, [0, ly, lz]), slabM = { vinyls: 0xe5d8b8, y2k: 0xffffff, aero: 0x0f6fd2, tokyo: 0xf4eddd, ipod: 0x0c0d0f }[theme];
   put(q, ext(rr(lw + .5, lh + .5, theme === 'y2k' ? 3.4 : theme === 'aero' ? 2.2 : theme === 'ipod' ? 1.2 : .25), .34, .12, 4), phy({ color: slabM, roughness: .35, clearcoat: theme === 'vinyls' || theme === 'tokyo' ? 0 : 1 }));
   put(q, new THREE.PlaneGeometry(lw, lh), std({ map: labelTex(theme, String(list.name || ''), list.count, lw, lh), transparent: true, roughness: .45, envMapIntensity: .6 }), [0, 0, .352], null, false).renderOrder = 6;
+  const songs = grp(root), poses = [];
   if (!list.on) (list.tracks || []).slice(0, 4).forEach((t, k) => {
-    const m = M.make(t, STANDINS[(i + k) % 4], onTex); m.near(k < 2); m.pull(0); made.push(m); const h = grp(root); h.scale.setScalar(c.s); h.add(m.root);
+    const m = M.make(t, STANDINS[(i + k) % 4], onTex); m.near(k < 2); m.pull(0); made.push(m); const h = grp(songs); h.scale.setScalar(c.s); h.add(m.root);
     const side = c.pair ? (k % 2 ? 1 : -1) * c.pair / 1.02 * .98 : (k % 2 ? .5 : -.5) * (k ? 1 : 0), row = c.pair ? k >> 1 : k;
     h.position.set(side, c.base + row * .5, c.first - row * c.gap); h.rotation.set(-c.lean + row * .05, 0, k ? (k % 2 ? 1 : -1) * .025 : 0);
+    const p0 = poses[0]?.at || h.position; poses.push({ at: h.position.clone(), dx: (h.position.x - p0.x) / c.s, dy: (h.position.y - p0.y) / c.s, dz: (h.position.z - p0.z) / c.s, rx: h.rotation.x, rz: h.rotation.z });
   });
   const sh = put(root, new THREE.PlaneGeometry(34 * 1.3, c.D * 1.36), new THREE.MeshBasicMaterial({ map: once('soft', contactTex), transparent: true, depthWrite: false }), [0, .04, 0], [-Math.PI / 2, 0, 0], false); sh.receiveShadow = false; sh.renderOrder = -1;
-  root.userData = { W: 34, H: c.H, D: c.D, free() { made.forEach(m => m.dispose()); } };
+  root.userData = { W: 34, H: c.H, D: c.D, songs, poses, tall: M.H * c.s, clear: c.H + 3 - c.base,   // clear: how far up the songs are out of the crate
+    free() { made.forEach(m => m.dispose()); } };
   return root;
 }

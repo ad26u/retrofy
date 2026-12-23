@@ -263,8 +263,14 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck, view
     // Songs just put on the shelf from a crate slide in along the shelf from its left end and line up:
     // the far end fills first and the one in front comes last, so none of them crosses another, the
     // shelf board or the middle of the screen.
-    deal({ stagger = 22, settle = 450 } = {}) {
-      if (view) { if (reduceMotion()) return 0; const n = view.deal(); wake(); return n; }
+    // from: where they were lifted out of their crate (the 3D shelf carries them from there).
+    // leave: the songs on the shelf are gathered up and taken home; true if there was anything to carry.
+    leave(home, onHome = () => {}) {
+      if (view && !reduceMotion() && view.leave(home, onHome)) { wake(); return true; }
+      onHome(); return false;
+    },
+    deal({ stagger = 22, settle = 450, from = null } = {}) {
+      if (view) { if (reduceMotion()) return 0; const n = view.deal({ from }); wake(); return n; }
       if (reduceMotion() || !els.size) return 0;
       const f = feel(), k = scale || 1;
       const left = (window.innerWidth || 1280) / 2 / k + 260;     // just past the left edge of the window

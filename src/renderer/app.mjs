@@ -73,7 +73,7 @@ const crates = createCrateShelf({
   host: $('crates'),
   makeRow: (h, o) => (can3d ? createCrateRow(h, o) : null),
   loadTracks: async s => { const r = await window.aero.library.tracks(s, 0); return r && !isErr(r) ? r.tracks : []; },
-  onPick: (s, r) => { chooseSource(s.id, { from: r ? { x: r.left + r.width / 2, y: r.top } : null }); playSound('select'); },
+  onPick: (s, trip) => { chooseSource(s.id, { from: trip }); playSound('select'); },
 });
 document.body.classList.toggle('has-crates', crates.live);
 $('crates').hidden = !crates.live;
@@ -169,7 +169,7 @@ setHooks({
   onActivate: i => activate(i, { onPlaying: (s, t) => onPlaying(s, t), onAuthLost: () => authLost() }),
   onSources: (list, id) => crates.setSources(list, id),
   onTracks: (id, t) => crates.know(id, t),
-  onDeal: n => { for (let k = 0; k < Math.min(n, 4); k++) setTimeout(() => playSound('select'), 150 + k * 55); },   // a few soft ticks as they land
+  onDeal: n => { for (let k = 0; k < Math.min(n, 4); k++) setTimeout(() => playSound('select'), 600 + k * 60); },   // set down on the board, then a few soft ticks as they spread
   onSourceChange: s => { if (s.kind !== 'search') crates.setActive(s.id); },
 });
 attachLife($('deck'), $('library'));

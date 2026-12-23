@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="styles/app.css">
 <link rel="stylesheet" href="styles/eras.css">
+<link rel="stylesheet" href="styles/lyrics.css">
 </head>
 <body data-theme="vinyls">
 <div id="sky" class="sky"></div>
@@ -68,9 +69,11 @@
   <section class="scene" id="scene" aria-label="Your songs on the shelf. Hover to flip, click the one in front to play, or drag it onto the player."><div class="rig" id="rig"><div id="recs"></div></div></section>
   <section class="scene front" aria-hidden="true"><div class="rig" id="rig2"><div class="slab lip"><u class="l"></u><u class="r"></u><i class="br l"></i><i class="br r"></i><b>RETROFY</b></div></div></section>
   <div id="lyrics" aria-live="polite" data-state="loading">
-    <div class="lyr-head">Lyrics</div>
-    <div id="lyr-list"></div>
-    <div id="lyr-msg"></div>
+    <div class="lyr-head"><b>Lyrics</b><span id="lyr-song"></span></div>
+    <div class="lyr-view">
+      <div id="lyr-list"></div>
+      <div id="lyr-msg"></div>
+    </div>
     <div id="lyr-note" class="lyr-note"></div>
   </div>
   <div id="crates" class="crates" role="group" aria-label="Your crates: pick one to put its songs on the shelf" hidden></div>

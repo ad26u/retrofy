@@ -262,3 +262,7 @@ body.focus #library #crates,body.focus #library #vol,#library.dim #crates,#libra
 #library #recs .rec.deal :is(.face,.media>*){animation:recBlur .34s cubic-bezier(.16,1,.3,1) both;animation-delay:inherit}
 @keyframes recDeal{from{translate:var(--dx,-900px) 0 0}to{translate:0 0 0}}
 @keyframes recBlur{from{filter:blur(8px)}45%{filter:blur(2px)}to{filter:blur(0)}}
+
+/* the tag comes once the songs have left their crate */
+#crates .crate-tag{animation:tagin .35s .45s both}
+@keyframes tagin{from{opacity:0}to{opacity:1}}
