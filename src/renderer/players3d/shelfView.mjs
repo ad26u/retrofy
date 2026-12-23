@@ -28,7 +28,7 @@ function board(theme) {
   const word = (c, w, h, ink, size, gap = .5, font = F, weight = 700) => { c.fillStyle = ink; c.font = `${weight} ${size}px ${font}`; c.textAlign = 'center'; c.letterSpacing = `${gap}px`; c.fillText('RETROFY', w / 2 + gap / 2, h / 2 + .04); };
   let H = 4, gloss = 0;
   if (theme === 'vinyls') {
-    H = 5; const w = walnut(); for (const t of [w.map, w.bumpMap]) { t.rotation = Math.PI / 2; } bar(H, 1.1, phy({ ...w, bumpScale: .8, roughness: .42, clearcoat: .4, clearcoatRoughness: .25 }));
+    H = 5; const w = walnut(); for (const t of [w.map, w.bumpMap]) { t.rotation = Math.PI / 2; } bar(H, 1.1, phy({ ...w, bumpScale: .8, roughness: .6, clearcoat: .12, clearcoatRoughness: .4, envMapIntensity: .55 }));
     const s = sign(0, -H / 2, FRONT, 15, 2.7, .3, .3, brass, (c, a, b) => { c.shadowColor = 'rgba(255,240,200,.8)'; c.shadowOffsetY = 1.5; word(c, a, b, '#4a2f0c', 1.35, .75, '"DM Serif Display", Georgia, serif', 400); });
     many(s, lathe([[0, 0], [.26, 0], [.22, .12], [0, .16]], 20).rotateX(Math.PI / 2), std({ color: 0xa87a30, metalness: 1, roughness: .3 }), 2, (o, i) => o.position.set(i ? 6.7 : -6.7, 0, .3));
   } else if (theme === 'y2k') {
@@ -71,7 +71,11 @@ export function createShelfView(host, { lip } = {}) {
   const colour = t => colorFor(theme, t);
   const redraw = () => { if (!want) want = requestAnimationFrame(() => { want = 0; if (last) draw(); }); };
 
-  function clear() { cases.forEach(c => c.dispose()); cases.clear(); }
+  // Songs that leave are let go only after the new ones have been drawn: the graphics card then keeps what it
+  // already learned about their materials, and nothing stutters.
+  let leaving = [];
+  function clear() { cases.forEach(c => { songs.remove(c.root); leaving.push(c); }); cases.clear(); }
+  function letGo() { leaving.forEach(c => c.dispose()); leaving = []; }
   function dispose(o) { o.traverse(m => { m.geometry?.dispose?.(); for (const q of [].concat(m.material || [])) { for (const n in q) if (q[n]?.isTexture) q[n].dispose(); q.dispose?.(); } }); }
   function size(scale) {
     k = scale; const r = host.getBoundingClientRect(); if (!r.width) return;
@@ -121,20 +125,27 @@ export function createShelfView(host, { lip } = {}) {
     room.visible = false; songs.scale.y = -1; R.shadowMap.autoUpdate = false; R.setRenderTarget(mirror); R.setClearColor(0, 0); R.clear(); R.render(scene, cam);
     songs.scale.y = 1; room.visible = true; R.shadowMap.autoUpdate = true; R.setRenderTarget(null);
   }
-  function draw() { const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1 : 1.8; scene.environmentIntensity = dark ? .42 : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if (deal && blur) smear(); else paint(); }
+  function draw() { const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1 : 1.8; scene.environmentIntensity = dark ? .42 : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if (deal && blur) smear(blur); else paint(); }
 
   // Motion blur, the way a camera does it: several moments inside one frame, averaged.
-  const N = 6; let blur = null;
-  function blurKit() {
-    const o = { type: THREE.HalfFloatType, samples: 4 }, W = Math.ceil(w), H = Math.ceil(h);   // it is moving: one pixel per pixel is plenty
+  const N = 6; let blur = null, kit = null;
+  function blurKit(W = Math.ceil(w), H = Math.ceil(h)) {   // it is moving: one pixel per pixel is plenty
+    if (kit) { kit.one.setSize(W, H); kit.sum.setSize(W, H); return kit; }
+    const o = { type: THREE.HalfFloatType, samples: 4 };
     const one = new THREE.WebGLRenderTarget(W, H, o), sum = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false });
     const q = new THREE.Scene(), oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), vs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
     const add = new THREE.ShaderMaterial({ uniforms: { t: { value: one.texture } }, vertexShader: vs, fragmentShader: `uniform sampler2D t;varying vec2 u;void main(){gl_FragColor=min(texture2D(t,u),vec4(12.))/${N}.;}`, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, toneMapped: false });
     const show = new THREE.ShaderMaterial({ uniforms: { t: { value: sum.texture } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t;varying vec2 u;void main(){vec4 c=texture2D(t,u);gl_FragColor=vec4(c.rgb/max(c.a,1e-4),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb*c.a,c.a);}', blending: THREE.NoBlending, depthTest: false, depthWrite: false });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), add); m.frustumCulled = false; q.add(m);
-    return { one, sum, q, oc, m, add, show, free() { one.dispose(); sum.dispose(); add.dispose(); show.dispose(); m.geometry.dispose(); } };
+    return kit = { one, sum, q, oc, m, add, show, free() { one.setSize(1, 1); sum.setSize(1, 1); } };
   }
-  function smear() {
+  // The blur draws into a picture first, which the graphics card has to prepare for: done once, while nothing moves.
+  let warmed = null;
+  function warm() {
+    if (warmed === theme || deal || !last || !cases.size) return; warmed = theme;
+    (window.requestIdleCallback || setTimeout)(() => { if (deal || !last) return; try { const b = blurKit(64, 32); smear(b); b.free(); draw(); } catch { /* it will do it when needed */ } });
+  }
+  function smear(blur) {
     R.setRenderTarget(blur.sum); R.setClearColor(0, 0); R.clear();
     for (let n = 0; n < N; n++) { pose(last, n / N * .02); paint(blur.one); R.shadowMap.autoUpdate = false; R.setRenderTarget(blur.sum); blur.m.material = blur.add; R.render(blur.q, blur.oc); }
     R.shadowMap.autoUpdate = true; R.setRenderTarget(null); R.clear(); blur.m.material = blur.show; R.render(blur.q, blur.oc);
@@ -146,7 +157,7 @@ export function createShelfView(host, { lip } = {}) {
   return {
     canvas,
     get dealing() { return !!deal; },
-    setTheme(t) { if (t === theme) return; clear(); maker?.dispose(); theme = t; maker = caseMaker(t); if (plank) { room.remove(plank.g); dispose(plank.g); } plank = board(t); room.add(plank.g); plank.g.traverse(m => { if (m.material?.envMapIntensity < 1) m.material.envMap = scene.environment; }); key.color.set({ vinyls: 0xffeed8, tokyo: 0xfff3e2 }[t] || 0xf6f9ff); },
+    setTheme(t) { if (t === theme) return; clear(); letGo(); maker?.dispose(); theme = t; maker = caseMaker(t); if (plank) { room.remove(plank.g); dispose(plank.g); } plank = board(t); room.add(plank.g); plank.g.traverse(m => { if (m.material?.envMapIntensity < 1) m.material.envMap = scene.environment; }); key.color.set({ vinyls: 0xffeed8, tokyo: 0xfff3e2 }[t] || 0xf6f9ff); },
     setItems(list, { grow = false } = {}) { items = list; if (!grow) clear(); else for (const [i, c] of cases) if (items[i] !== c.track) { c.dispose(); cases.delete(i); } },
     resize(scale) { size(scale); if (last) redraw(); },
     markPlaying(uri) { playing = uri; if (last) redraw(); },
@@ -156,7 +167,7 @@ export function createShelfView(host, { lip } = {}) {
       last = s; if (!w) return false; sync(s); let busy = false;
       for (const [i, c] of cases) { const to = i === hovered && s.dragI < 0 && Math.abs(i - s.f) >= .5 ? .9 : 0; c.lift = K.ease(c.lift ?? 0, 14, to, dt); if (Math.abs(c.lift - to) > .01) busy = true; }
       if (deal) { deal.t += dt; if (deal.t > deal.end) { deal = null; blur?.free(); blur = null; } busy = true; }
-      draw(); return busy;
+      draw(); if (leaving.length && cases.size) letGo(); if (!busy) warm(); return busy;
     },
     pick(x, y) { const r = canvas.getBoundingClientRect(); if (!w || !last) return -1; ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), cam); const o = [...cases.values()].map(c => c.box), hit = ray.intersectObjects(o, true)[0]; if (!hit) return -1; let n = hit.object; for (;;) { const c = [...cases.values()].find(q => q.box === n); if (c) return c.i; n = n.parent; if (!n) return -1; } },
     hover(i) { if (i === hovered) return false; hovered = i; return true; },
@@ -177,6 +188,6 @@ export function createShelfView(host, { lip } = {}) {
       function shoot() { if (!live) return; const rt = R.getPixelRatio(); R.setPixelRatio(1); R.setSize(out.width, out.height, false); R.setRenderTarget(null); R.setClearColor(0, 0); R.clear(); R.render(s2, c2); const x = out.getContext('2d'); x.clearRect(0, 0, out.width, out.height); x.drawImage(canvas, 0, 0); R.setPixelRatio(rt); R.setSize(w, h, false); if (last) draw(); }
       shoot(); out._free = () => { live = false; c.dispose(); }; return out;
     },
-    destroy() { clear(); maker?.dispose(); R.dispose(); canvas.remove(); },
+    destroy() { clear(); letGo(); maker?.dispose(); R.dispose(); canvas.remove(); },
   };
 }

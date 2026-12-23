@@ -62,7 +62,7 @@ body.dark .overlay{background:rgba(0,0,0,.5)}
 #library .pill select{max-width:210px;text-overflow:ellipsis}
 #library .pill input{width:140px}
 #library .pill select option,#library .pill select optgroup{color:#111;background:#fff}
-#library .tools{display:flex;gap:6px;flex:0 1 auto;overflow:hidden}
+#library .tools{display:flex;gap:6px;flex:0 1 auto;overflow:hidden;padding:5px 5px 14px;margin:-5px -5px -14px}
 #library .tool{height:32px;padding:0 12px;display:grid;place-items:center;border-radius:999px;border:1px solid var(--edge);background:var(--panel);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;transition:transform .45s cubic-bezier(.34,1.56,.64,1)}
 #library .tool:hover{border-color:var(--accent)}
