@@ -1,5 +1,6 @@
 window.addEventListener('error', e => console.error('[err]', e.message, e.filename, e.lineno));
 window.addEventListener('unhandledrejection', e => console.error('[reject]', e.reason && (e.reason.stack || e.reason.message || e.reason)));
+import { dressKeys } from './players3d/keys.mjs';
 import { $, showScreen, bubbles, isErr, aeroMessage } from './ui.mjs';
 import { createSplash } from './splash.mjs';
 import { startLibrary, setHooks, stackApi, selectedTrack, chooseSource, state as libState } from './library.mjs';
@@ -42,6 +43,7 @@ function readDark() {
 }
 function applyDark(on, { save = true } = {}) {
   document.body.classList.toggle('dark', on);
+  dress();
   $('dark-btn').setAttribute('aria-pressed', String(on));
   $('dark-btn').textContent = on ? '☾ Dark' : '☀ Light';
   if (save) try { localStorage.setItem('aero.dark', on ? 'on' : 'off'); } catch {}
@@ -79,7 +81,7 @@ const volume = createVolume({ send: p => (window.aero.player.volume ? window.aer
 const knob = can3d ? createKnob($('vol'), { onTurn: v => volume.turn(v) }) : null;
 $('vol').hidden = !knob;
 volume.onChange(({ level, fixed }) => {
-  knob?.setLevel(level ?? .5);
+  knob?.setLevel(level ?? .5); deck.setVolume(level ?? .5);
   const v = $('vol');
   v.setAttribute('aria-valuenow', String(Math.round((level ?? .5) * 100)));
   v.setAttribute('aria-valuetext', volume.words());
@@ -90,6 +92,13 @@ volume.onChange(({ level, fixed }) => {
 });
 // in focus: the mouse wheel over the player, or turning its dial, knob or click wheel
 deck.onVolume = d => { volume.nudge(d); deck.say(volume.words()); };
+
+// The buttons' pictures are taken once the page has settled, so switching eras never waits for them.
+function dress() {
+  if (!canRun3D()) return;
+  clearTimeout(dress.t);
+  dress.t = setTimeout(() => dressKeys(document.body.dataset.theme, document.body.classList.contains('dark')), 30);
+}
 
 function applyTheme(name) {
   const t = THEMES.includes(name) ? name : THEMES[0];
@@ -102,6 +111,7 @@ function applyTheme(name) {
   if (Object.values(ERA).some(e => e.empty === $('np-title').textContent)) { $('np-title').textContent = era.empty; $('np-artist').textContent = era.hint; }
   deck.setStyle(devicesFor(t)[0]);
   crates.setTheme(t); knob?.setTheme(t);
+  dress();
   dig?.refreshWords();
   stackApi()?.relayout();
   try { localStorage.setItem('aero.theme', t); } catch {}

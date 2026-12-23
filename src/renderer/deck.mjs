@@ -52,6 +52,7 @@ function realDeck(el, stage) {
     set onAction(fn) { stage.onAction = fn; },
     set onVolume(fn) { stage.onVolume = fn; },
     say(text) { stage.say?.(text); },
+    setVolume(v) { stage.setVolume?.(v); },
   };
 }
 
@@ -69,7 +70,7 @@ function drawnDeck(el) {
     realtime: false,
     set onAction(fn) {},
     set onVolume(fn) {},
-    say() {},
+    say() {}, setVolume() {},
     get style() { return style; },
     setStyle(name) {
       const next = THEME_OF[name] ? name : 'turntable';

@@ -1,130 +1,72 @@
-// iPod era: a piano-black speaker dock with cones that move with the music, and a white-and-chrome
-// pocket player with a click wheel. The old player rises out and drifts away; the next glides in, lines up
-// over the connector, slides down with a click, wakes with a soft glow and shows the song.
-import { THREE, RoundedBoxGeometry, canvasTex, mesh, liveTex, seg, eio, eout, lerp3, once, finishes, coverCanvas, wrapText, titleOf, artistOf, plan, within, leave, arrive } from './kit.mjs';
+// iPod: a white speaker dock with a perforated steel front, and a white-and-steel pocket player with a click wheel.
+// The old player rises out and drifts away; the next lines up over the cradle, slides down and wakes with the song.
+import { coverCanvas, wrapText } from './kit.mjs';
+import * as K from './pro.mjs';
+const { THREE, RoundedBoxGeometry, TAU, V, std, phy, clamp, ease, rnd, rr, circ, ext, slab, lathe, inn, polar, put, grp, many, tube, tex, live, print, FLAT, F, brush, walnut, rainbow, icon, line, label, shortTime, spring, pushButton, changer, player, volumeOnly, titleOf, artistOf, lerp3, bez, eio, eout, seg } = K;
 
 export function build() {
-  const M = finishes();
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const W = 34, H = 11, D = 11;
-  const black = new THREE.MeshPhysicalMaterial({ color: 0x08080a, roughness: .12, clearcoat: 1, clearcoatRoughness: .03 });
-  const base = mesh(new RoundedBoxGeometry(W, H, D, 8, 4.2), black); base.position.y = H / 2 + .5; body.add(base);
-  // the speakers: chrome rings, paper cones that move, a fine metal mesh over them
-  const cones = [];
-  for (const x of [-10, 10]) {
-    const g = new THREE.Group(); g.position.set(x, H / 2 + .5, D / 2 + .05); body.add(g);
-    g.add(mesh(new THREE.TorusGeometry(4.1, .32, 16, 64), M.chrome));
-    const cone = mesh(new THREE.ConeGeometry(3.8, 1.6, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x1b1b1e, roughness: .9, side: THREE.DoubleSide }), { cast: false });
-    cone.rotation.x = -Math.PI / 2; cone.position.z = -.6; g.add(cone);
-    const cap = mesh(new THREE.SphereGeometry(1.2, 32, 16, 0, 6.283, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: .4, metalness: .3 })); cap.rotation.x = Math.PI / 2; cap.position.z = -.2; g.add(cap);
-    cones.push(g);
-  }
-  const meshTex = canvasTex(256, 256, gx => { gx.clearRect(0, 0, 256, 256); gx.fillStyle = 'rgba(200,200,205,.85)'; for (let y = 0; y < 256; y += 6) for (let x = 0; x < 256; x += 6) gx.fillRect(x, y, 3.2, 1.2); }, true);
-  meshTex.wrapS = meshTex.wrapT = THREE.RepeatWrapping; meshTex.repeat.set(5, 2);
-  const grille = mesh(new THREE.PlaneGeometry(W - 6, H - 3), new THREE.MeshStandardMaterial({ map: meshTex, transparent: true, metalness: .8, roughness: .35, alphaTest: .05 }), { cast: false });
-  grille.position.set(0, H / 2 + .5, D / 2 + .5); body.add(grille);
-  const led = mesh(new THREE.SphereGeometry(.28, 16, 8), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffffff, emissiveIntensity: 0 })); led.position.set(0, 1.9, D / 2 + .2); body.add(led);
-  const slot = mesh(new RoundedBoxGeometry(7, .6, 2.2, 2, .25), M.dark, { cast: false }); slot.position.set(0, H + .45, 0); body.add(slot);
-  const cradle = mesh(new RoundedBoxGeometry(8.2, .5, 3.2, 3, .22), M.chrome); cradle.position.set(0, H + .55, 0); body.add(cradle);
-  const conn = mesh(new THREE.BoxGeometry(2.4, .5, .5), M.satin); conn.position.set(0, H + .9, 0); body.add(conn);
-  // two pocket players (white face, chrome back, a live screen and a click wheel), so the old one can leave while
-  // the next one comes
-  const wl = canvasTex(256, 256, g => { g.clearRect(0, 0, 256, 256); g.fillStyle = '#9aa0a8'; g.font = 'bold 26px Arial'; g.textAlign = 'center'; g.fillText('MENU', 128, 40); g.fillText('▶❚❚', 128, 240); g.fillText('◀◀', 30, 138); g.fillText('▶▶', 226, 138); });
-  const wheelMat = new THREE.MeshPhysicalMaterial({ color: 0xeef0f2, roughness: .45, clearcoat: .3 });
+  const root = new THREE.Group(), body = grp(root);
+  const M = {
+    white: phy({ color: 0xffffff, roughness: .14, clearcoat: 1, clearcoatRoughness: .02 }), steel: std({ color: 0xffffff, metalness: 1, roughness: .045 }), satin: std({ color: 0xdadcdf, metalness: 1, roughness: .24 }),
+    dark: std({ color: 0x0f1012, roughness: .5 }), wheel: phy({ color: 0xd3d7dc, roughness: .42 }), rubber: std({ color: 0x2a2b2d, roughness: .9 }), led: std({ color: 0x222222, emissive: 0xffffff, emissiveIntensity: 1.2 }),
+  };
+  const W = 40, H = 12, D = 12, B = .9, CY = B + H / 2, FZ = D / 2;
+  put(body, slab(24, 8.4, 3, .9, .25), M.rubber, [0, 0, 0]);
+  put(body, ext(rr(W, H, 5), D, 3, 12, 28).translate(0, 0, -D / 2), M.white, [0, CY, 0]);
+  // the front: a steel lip round a perforated cloth of tiny holes, with the two drivers just showing behind it
+  const g0 = rr(W - 5.6, H - 5.4, 3.2), gl = rr(W - 4.9, H - 4.7, 3.55); gl.holes.push(rr(W - 5.7, H - 5.5, 3.15)); put(body, ext(gl, .5, .16), M.steel, [0, CY, FZ - .22]);
+  const GW = W - 5.6, GH = H - 5.4, grid = tex(2048, Math.round(2048 * GH / GW), (g, w, h) => {
+    g.fillStyle = '#8a8d93'; g.fillRect(0, 0, w, h); const u = w / GW;
+    for (const s of [-1, 1]) { const x = w / 2 + s * 10.6 * u, k = g.createRadialGradient(x, h / 2, 0, x, h / 2, 3.4 * u); k.addColorStop(0, '#c2c5ca'); k.addColorStop(.28, '#8b8e94'); k.addColorStop(.3, '#4c4e53'); k.addColorStop(.82, '#a2a5ab'); k.addColorStop(.86, '#45474b'); k.addColorStop(1, '#8a8d93'); g.fillStyle = k; g.beginPath(); g.arc(x, h / 2, 3.4 * u, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(8,8,10,.8)'; const p = 13; for (let j = 0; j * p * .866 < h; j++) for (let i = 0; i * p < w; i++) { g.beginPath(); g.arc(i * p + (j % 2) * p / 2, j * p * .866, 3.6, 0, 7); g.fill(); }
+  });
+  const gg = new THREE.ShapeGeometry(g0, 24); gg.attributes.uv.array.forEach((v, i, a) => { a[i] = i % 2 ? v / GH + .5 : v / GW + .5; }); put(body, gg, std({ map: grid, roughness: .42, metalness: .7 }), [0, CY, FZ + .03], null, false);
+  put(body, new THREE.SphereGeometry(.16, 16, 10), M.led, [0, B + 1.55, FZ - .2], null, false);
+  // cradle
+  const T = B + H; put(body, slab(12, 5.6, 2.4, .5, .18), M.steel, [0, T - .22, 0]); put(body, slab(10.6, 3, 1.3, .1, .03), M.dark, [0, T + .24, 0], null, false);
+  const vb = [];
+  for (const s of [-1, 1]) { const q = grp(body, [s * 10.6, T - .06, .4]); vb.push(q); put(q, lathe([[0, 0], [1.3, 0], [1.3, .2], [1.05, .36], [0, .4]], 48), M.satin); print(q, 1.2, 1.2, c => { c.fillStyle = '#54575c'; c.fillRect(.32, .54, .56, .12); if (s > 0) c.fillRect(.54, .32, .12, .56); }, [0, .42, 0], FLAT); }
+  // the player
+  const PW = 9, PH = 15.4, G = {
+    back: ext(rr(PW, PH, 1.15), 1.0, .46, 9), front: ext(rr(PW, PH, 1.15), .72, .26, 7), bez: ext(rr(7.5, 6, .34), .08, .03), scr: new THREE.PlaneGeometry(6.95, 5.4), gap: polar(3.16, 3.24),
+    wheel: inn([[1.24, -.05], [1.26, .02], [2.2, .0], [3.1, .035], [3.16, -.05]], 128), hub: inn([[0, .0], [.7, .02], [1.1, .07], [1.17, -.03]], 64), gap2: polar(1.17, 1.25),
+  };
+  const bezM = phy({ color: 0x0a0b0d, roughness: .05, clearcoat: 1 }), gapM = std({ color: 0x9a9da1, roughness: .6 });
   function makePlayer() {
-    const g = new THREE.Group(); g.visible = false; body.add(g);
-    const pFront = mesh(new RoundedBoxGeometry(6.4, 10.8, .55, 4, .6), M.white); pFront.position.z = .25; g.add(pFront);
-    const pBack = mesh(new RoundedBoxGeometry(6.4, 10.8, .5, 4, .6), M.chrome); pBack.position.z = -.2; g.add(pBack);
-    const lcd = liveTex(256, 220);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 4.47), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: lcd.t, emissiveIntensity: 1, roughness: .1 })); scr.position.set(0, 2.35, .53); g.add(scr);
-    const glass = mesh(new THREE.PlaneGeometry(5.5, 4.75), new THREE.MeshPhysicalMaterial({ color: 0x000000, transparent: true, opacity: .15, roughness: .02, clearcoat: 1 }), { cast: false }); glass.position.set(0, 2.35, .54); g.add(glass);
-    const wheel = mesh(new THREE.CylinderGeometry(2.25, 2.25, .12, 64), wheelMat); wheel.rotation.x = Math.PI / 2; wheel.position.set(0, -2.75, .55); g.add(wheel);
-    const hub = mesh(new THREE.CylinderGeometry(.8, .8, .16, 48), M.white); hub.rotation.x = Math.PI / 2; hub.position.set(0, -2.75, .6); g.add(hub);
-    const wlm = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), new THREE.MeshBasicMaterial({ map: wl, transparent: true })); wlm.position.set(0, -2.75, .62); g.add(wlm);
-    const st = { g, wheel, hub, song: null, art: null, power: 0, boot: 0 };
-    st.draw = prog => {
-      const x = lcd.g, w = 256, h = 220; x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
-      if (st.power > 0) {
-        x.globalAlpha = st.power;
-        if (st.boot < 1) {                               // start-up: a soft white glow with the name
-          x.fillStyle = '#f4f6f8'; x.fillRect(0, 0, w, h); x.fillStyle = '#333'; x.font = 'bold 30px Arial'; x.textAlign = 'center'; x.fillText('Retrofy', 128, 120); x.textAlign = 'left';
-        } else {                                         // now playing
-          x.fillStyle = '#f4f6f8'; x.fillRect(0, 0, w, h);
-          x.fillStyle = '#d9dde2'; x.fillRect(0, 0, w, 26); x.fillStyle = '#222'; x.font = 'bold 15px Arial'; x.textAlign = 'center'; x.fillText('Now Playing', 128, 18); x.textAlign = 'left';
-          if (st.art) x.drawImage(st.art, 12, 38, 112, 112);
-          x.fillStyle = '#111'; x.font = 'bold 17px Arial'; wrapText(x, titleOf(st.song), 134, 62, 112, 20, 2);
-          x.fillStyle = '#555'; x.font = '15px Arial'; x.fillText(artistOf(st.song).slice(0, 14), 134, 120);
-          x.fillStyle = '#c5cad0'; x.fillRect(12, 172, 232, 10); x.fillStyle = '#3a8ee6'; x.fillRect(12, 172, 232 * prog, 10);
-        }
-        x.globalAlpha = 1;
-      }
-      lcd.t.needsUpdate = true;
+    const g = grp(body), pl = grp(g); pl.rotation.x = -.13;
+    put(pl, G.back, M.steel, [0, 0, -.72]); put(pl, G.front, M.white, [0, 0, .02]); put(pl, G.bez, bezM, [0, 3.75, .69], null, false);
+    const scr = live(720, 560); put(pl, G.scr, std({ color: 0, emissive: 0xffffff, emissiveMap: scr.t, emissiveIntensity: .96, roughness: .08 }), [0, 3.75, .775], null, false);
+    const wh = grp(pl, [0, -3.55, .74]); wh.rotation.x = Math.PI / 2; put(wh, G.gap, gapM, [0, .006, 0], null, false); const wheel = grp(wh), hub = grp(wh); put(wheel, G.wheel, M.wheel, [0, .02, 0], null, false); put(hub, G.hub, M.white, [0, .02, 0], null, false); put(wh, G.gap2, gapM, [0, .012, 0], null, false);
+    print(pl, 6.3, 6.3, c => { c.fillStyle = '#8b9096'; c.font = `600 .56px ${F}`; c.textAlign = 'center'; c.fillText('MENU', 3.15, .98); icon(c, 'prev', .98, 3.15, .34); icon(c, 'next', 5.32, 3.15, .34); icon(c, 'play', 2.88, 5.36, .34); icon(c, 'pause', 3.5, 5.36, .34); }, [0, -3.55, .8]);
+    const m = { g, wheel, hub, pl, song: null, art: null, power: 1, tip: { x: 0, v: 0 } };
+    m.set = (tr, col) => { m.song = tr; m.power = 0; m.art = coverCanvas(tr, col, () => { m.fresh = true; }); };
+    m.draw = s => {
+      const g = scr.g; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, 720, 560); if (m.power <= 0) { scr.t.needsUpdate = true; return; }
+      g.globalAlpha = Math.min(1, m.power); g.fillStyle = '#fff'; g.fillRect(0, 0, 720, 560); const k = g.createLinearGradient(0, 0, 0, 62); k.addColorStop(0, '#f6f7f8'); k.addColorStop(1, '#cfd3d8'); g.fillStyle = k; g.fillRect(0, 0, 720, 62);
+      g.fillStyle = '#202225'; g.font = `600 34px ${F}`; g.textAlign = 'center'; g.fillText('Now Playing', 360, 43); g.fillStyle = '#3a8a3e'; g.fillRect(636, 20, 50, 24); g.fillRect(687, 27, 5, 10); g.fillStyle = '#2f7fe0'; icon(g, s.play ? 'play' : 'pause', 44, 32, 22);
+      if (m.art) g.drawImage(m.art, 34, 96, 290, 290); g.textAlign = 'left'; g.fillStyle = '#111316'; g.font = `600 42px ${F}`; wrapText(g, titleOf(m.song), 356, 156, 330, 50, 3); g.fillStyle = '#6a6f76'; line(g, artistOf(m.song), 356, 340, 330, 36, 400);
+      const p = s.prog; g.fillStyle = '#d9dde2'; g.beginPath(); g.roundRect(34, 432, 652, 24, 12); g.fill(); g.fillStyle = '#2f7fe0'; g.beginPath(); g.roundRect(34, 432, Math.max(24, 652 * p), 24, 12); g.fill();
+      g.fillStyle = '#44484e'; g.font = `400 30px ${F}`; g.fillText(shortTime(s.ms), 34, 506); if (p > .003 && s.ms) { g.textAlign = 'right'; g.fillText('-' + shortTime(s.ms / p - s.ms), 686, 506); } g.globalAlpha = 1; scr.t.needsUpdate = true;
     };
-    st.set = (track, color) => { st.song = track; st.art = coverCanvas(track, color); };
-    return st;
+    return m;
   }
-  const players = [makePlayer(), makePlayer()];
-  let cur = 0;
-  // in the dock; lifted just clear of it; back to the shelf side (left, low); coming from it (higher, nearer)
-  const SEAT = [0, H + .5 + 5.4, 0], HOVER = [0, H + .5 + 5.4 + 4.2, 0];
-  const OUT_VIA = [-10, H + 14, -2], ASIDE = [-32, H + 12, -4];
-  const AWAY = [-28, H + 22, 12], IN_VIA = [-8, H + 18, 4];
-  const hold = (pl, p, k) => { pl.g.position.set(...p); pl.g.rotation.set(-.35 * k, -.5 * k, .3 * k); };
-  hold(players[0], SEAT, 0);   // so the framing counts the player in its dock
-  let T = -1, L = null, loaded = false, playing = false, next = null, leaving = null, prog = 0, press = 0;
-  // the click wheel and its centre button work in focus mode
-  const zone = local => {
-    const up = -local.z, a = Math.atan2(up, local.x);
-    if (Math.abs(a - Math.PI / 2) < Math.PI / 4) return null;                     // MENU does nothing here
-    if (Math.abs(a + Math.PI / 2) < Math.PI / 4) return ['toggle', 'Play / pause'];
-    return Math.abs(a) < Math.PI / 4 ? ['next', 'Next song'] : ['prev', 'Previous song'];
-  };
+  const PY = T + 7.9, ch = changer({
+    make: makePlayer, seat: [0, PY, .2], hover: [0, PY + 3.4, .2], outVia: [-15, PY + 4, 1], aside: [-46, PY, 0], away: [-44, PY + 7, 16], inVia: [-12, PY + 6, 7], tilt: k => [-.35 * k, .6 * k, .3 * k], thud: 3.4,
+  });
+  // the click wheel: which part you press; turning it is the volume. It also gives a little where you press it.
+  const zone = p => { const a = Math.atan2(-p.z, p.x); tipTo = a; if (Math.abs(a - Math.PI / 2) < Math.PI / 4) return null; if (Math.abs(a + Math.PI / 2) < Math.PI / 4) return ['toggle', 'Play / pause']; return Math.abs(a) < Math.PI / 4 ? ['next', 'Next song'] : ['prev', 'Previous song']; };
+  let tipTo = 0, dir = 0, held = 0, sp = 0, acc = 1; const press = { x: 0, v: 0 }, hubP = { x: 0, v: 0 }; let hubHeld = 0;
   const controls = [
-    { get obj() { return players[cur].hub; }, action: 'toggle', label: 'Play / pause', press() { press = 1; }, update() {} },
-    { get obj() { return players[cur].wheel; }, zone, turn: true, press() { press = 1; }, update() {} },
+    { get obj() { return ch.now.hub; }, action: 'toggle', label: 'Play / pause', press() { hubHeld = .12; }, update() {} },
+    { get obj() { return ch.now.wheel; }, zone, turn: true, press() { dir = tipTo; held = .12; }, update() {} },
+    pushButton(vb[0], 'vol-', 'Quieter', { depth: .2 }), pushButton(vb[1], 'vol+', 'Louder', { depth: .2 }),
   ];
-
-  return {
-    root, body, view: { yaw: -.36, pitch: .22, zoom: .86, env: .8 }, controls,
-    seatPoint: new THREE.Vector3(...SEAT),
-    get humming() { return false; },
-    get busy() { return T >= 0; },
-    get loaded() { return loaded; },
-    place(track, color) { const pl = players[cur]; pl.set(track, color); pl.g.visible = true; hold(pl, SEAT, 0); pl.power = 1; pl.boot = 1; players[1 - cur].g.visible = false; loaded = true; },
-    insert(track, color) {
-      playing = false; T = 0;
-      leaving = loaded ? players[cur] : null;
-      if (leaving) cur = 1 - cur;
-      next = players[cur]; next.set(track, color); next.power = 0; next.boot = 0; next.g.visible = true; hold(next, AWAY, 1);
-      L = plan(!!leaving); loaded = false; prog = 0;
+  return player({
+    root, body, ch, controls, seatPoint: V(0, PY, .2), view: { look: [0, 13.4, 0], dist: 80, yaw: -.4, pitch: .2, foot: [40, 13], cool: true },
+    update(dt, t, s) {
+      sp = ease(sp, 3, s.play ? 1 : 0, dt); M.led.emissiveIntensity = .3 + sp * 1.6; held -= dt; hubHeld -= dt; spring(press, held > 0 ? 1 : 0, dt, 5, .6); spring(hubP, hubHeld > 0 ? 1 : 0, dt, 5, .6);
+      const m = ch.now; m.wheel.rotation.set(Math.sin(dir) * -.05 * press.x, 0, Math.cos(dir) * -.05 * press.x); m.hub.position.y = -.07 * hubP.x;
+      if (!ch.busy && ch.loaded) m.power = Math.min(1, m.power + dt * 2.4); if ((acc += dt) > .1 || m.power < 1 || m.fresh) { acc = 0; m.fresh = false; m.draw(s); }
     },
-    eject() { if (loaded && T < 0) { playing = false; T = 0; leaving = players[cur]; next = null; L = plan(true); loaded = false; } },
-    setPlaying(on) { playing = !!on && loaded; },
-    setProgress(f) { if (Number.isFinite(f)) prog = Math.max(0, Math.min(1, f)); },
-    update(dt, t, api) {
-      if (T >= 0) {
-        const p = T; T += dt;
-        if (leaving) {                             // the screen dims, it rises out of the dock and goes back to the shelf
-          leaving.power = 1 - eio(seg(T, 0, .3));
-          const u = within(T, L.out);
-          if (u > 0) hold(leaving, leave(u, SEAT, HOVER, OUT_VIA, ASIDE), eio(Math.max(0, (u - .3) / .7)));
-          if (u >= 1) { leaving.g.visible = false; leaving = null; }
-        }
-        if (next) {                                // glides in, lines up over the connector, slides down with a click, wakes up
-          const a = within(T, L.in), d = eio(within(T, L.seat));
-          next.g.visible = T >= L.in[0];
-          hold(next, d > 0 ? lerp3(HOVER, SEAT, d) : arrive(a, AWAY, IN_VIA, HOVER), 1 - eout(a));
-          if (once(T, p, L.seat[1])) api.thud(3);
-          next.power = eio(seg(T, L.seat[1] + .1, L.seat[1] + .45)); next.boot = T > L.end + .3 ? 1 : 0;
-        }
-        if (T > L.end + .35) { T = -1; loaded = !!next; if (next) { next.boot = 1; next = null; api.started(); } }
-      }
-      players.forEach(pl => { if (pl.g.visible) pl.draw(pl === players[cur] ? prog : 0); });
-      press = Math.max(0, press - dt * 6);
-      players[cur].wheel.position.z = .55 - press * .06; players[cur].hub.position.z = .6 - press * .08;
-      const beat = playing ? Math.max(0, Math.sin(t * 7.6)) ** 6 * .35 + Math.sin(t * 23) * .03 : 0;
-      cones.forEach(c => { c.children[1].position.z = -.6 + beat; c.children[2].position.z = -.2 + beat; });
-      led.material.emissiveIntensity = playing ? 1.6 : 0;
-    },
-  };
+  });
 }

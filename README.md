@@ -128,7 +128,7 @@ npm test   # 220+ tests (Vitest + jsdom)
 ## Credits
 
 Built by [@ad26u](https://github.com/ad26u) with Claude.
-The tape deck and the CD player bodies were modelled with [Sculta](https://github.com/wrong-nebula/sculta); their sources are in [`models/`](models). 3D by [three.js](https://threejs.org) (MIT), bundled in `src/renderer/vendor/three`.
+The players, the shelf, the crates and the buttons are modelled in code (`src/renderer/players3d`). Two earlier player bodies, made with [Sculta](https://github.com/wrong-nebula/sculta), are kept in [`models/`](models). 3D by [three.js](https://threejs.org) (MIT), bundled in `src/renderer/vendor/three`.
 Retrofy is not affiliated with, endorsed by, or connected to Spotify, Sony, Microsoft or Apple. Spotify is a trademark of Spotify AB. All device designs in the app are original.
 
 ## License

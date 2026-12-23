@@ -1,214 +1,90 @@
-// The crates the playlists live in, one look per era: wooden record crates, jelly tape tubs, glass CD bins,
-// cardboard MiniDisc boxes and white album boxes, each with a label and its covers standing up inside,
-// the first one in front and leaning back so you can see it.
-import { THREE, RoundedBoxGeometry, canvasTex, mesh, coverCanvas } from './kit.mjs';
+// The crates the playlists live in, one look per era: a pine record crate, a jelly tape tub, a glass CD bin,
+// a shop's cardboard MiniDisc box and a white gloss album box. The songs standing inside are the same ones
+// that stand on the shelf (cases.mjs), the first one in front, leaning back so you can see it.
+import * as K from './pro.mjs';
+import { caseMaker } from './cases.mjs';
+const { THREE, RoundedBoxGeometry, TAU, std, phy, rr, ext, slab, lathe, inn, put, grp, many, tex, line, F, rnd, contactTex } = K;
 
-export const mat = (o) => new THREE.MeshStandardMaterial(o);
-export const phys = (o) => new THREE.MeshPhysicalMaterial(o);
-const rbox = (w, h, d, r = .3) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2 - .01, h / 2 - .01, d / 2 - .01));
+const cache = new Map(), once = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };   // kept for the app's life
+const makers = {}; const maker = t => makers[t] || (makers[t] = caseMaker(t));
 
-// ---------- surfaces ----------
-const texCache = new Map();
-const cached = (key, make) => { if (!texCache.has(key)) texCache.set(key, make()); return texCache.get(key); };
+const pine = () => once('pine', () => tex(1024, 512, (g, w, h) => {
+  g.fillStyle = '#c98f52'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 520; i++) { const y = rnd(0, h), k = rnd() < .62, p = rnd(0, 6), a = rnd(1, 9); g.strokeStyle = k ? `rgba(110,62,24,${rnd(.05, .26)})` : `rgba(255,220,164,${rnd(.06, .24)})`; g.lineWidth = rnd(.6, 3.4); g.beginPath(); for (let x = 0; x <= w; x += 24) g.lineTo(x, y + Math.sin(x * .007 + p) * a); g.stroke(); }
+  for (let i = 0; i < 4; i++) { const x = rnd(60, w - 60), y = rnd(30, h - 30); for (let r = 20; r > 2; r -= 2.4) { g.strokeStyle = `rgba(84,42,14,${.1 + (20 - r) * .02})`; g.lineWidth = 1.8; g.beginPath(); g.ellipse(x, y, r * 2, r * .7, .1, 0, 7); g.stroke(); } }
+}, { rep: [1 / 34, 1 / 16] }));
+const card = () => once('card', () => tex(512, 512, (g, w, h) => { g.fillStyle = '#cfa46b'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 6) { g.fillStyle = `rgba(110,70,25,${x % 12 ? .03 : .08})`; g.fillRect(x, 0, 3, h); } for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '70,42,12' : '255,235,200'},${rnd(.03, .12)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 5), 1.4); } }, { rep: [1 / 20, 1 / 20] }));
 
-export function woodTex(base = '#a8703a', dark = '#5e3a1a') {
-  return cached(`wood${base}${dark}`, () => canvasTex(1024, 256, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, base); gr.addColorStop(.5, shade(base, 10)); gr.addColorStop(1, shade(base, -12));
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    for (let i = 0; i < 140; i++) {                 // long grain
-      const y = rnd() * h, a = .05 + rnd() * .16, dk = rnd() < .62;
-      g.strokeStyle = dk ? `rgba(70,38,14,${a})` : `rgba(235,190,130,${a * .8})`;
-      g.lineWidth = .6 + rnd() * 2.2;
-      g.beginPath(); g.moveTo(0, y);
-      for (let x = 0; x <= w; x += 24) g.lineTo(x, y + Math.sin(x / (90 + rnd() * 40) + i) * (2 + rnd() * 3));
-      g.stroke();
-    }
-    for (let k = 0; k < 3; k++) {                   // a knot or two
-      const x = rnd() * w, y = rnd() * h;
-      for (let r = 14; r > 2; r -= 3) { g.strokeStyle = `rgba(60,30,10,${.12 + (14 - r) * .02})`; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, r * 2.4, r * .7, 0, 0, 7); g.stroke(); }
-    }
-    g.fillStyle = dark; g.globalAlpha = .35; g.fillRect(0, 0, w, 4); g.fillRect(0, h - 4, w, 4);
-  }));
-}
-function shade(hex, pct) {
-  const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v + 255 * pct / 100)));
-  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
-}
-function cardboardTex() {
-  return cached('card', () => canvasTex(512, 512, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#d7b07a'); gr.addColorStop(1, '#c39a62');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += 7) { g.fillStyle = `rgba(110,70,25,${x % 14 ? .03 : .07})`; g.fillRect(x, 0, 3, h); }
-    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(80,50,15,${Math.random() * .1})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-  }));
-}
-// A soft dark patch under each crate, so it sits on something instead of floating.
-function contactTex() {
-  return cached('contact', () => canvasTex(256, 256, (g, w, h) => {
-    const r = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2);
-    r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(.55, 'rgba(0,0,0,.22)'); r.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = r; g.fillRect(0, 0, w, h);
-  }, { srgb: false }));
-}
-
-// The label on the front of a crate: the playlist's name and how many songs it holds.
-function labelTex(theme, name, count) {
+// The label on the front: the playlist's name and how many songs it holds.
+function labelTex(theme, name, count, w, h) {
   const L = {
-    vinyls: { bg: '#efe3c6', fg: '#2e1d0e', font: 'Georgia, "DM Serif Display", serif', sub: '#6b5034' },
-    y2k: { bg: '#ffffff', fg: '#3d1f80', font: '"Trebuchet MS", Syne, sans-serif', sub: '#8a6ac0' },
-    aero: { bg: '#2f8fe8', fg: '#ffffff', font: 'Inter, "Segoe UI", sans-serif', sub: '#e4f2ff' },
-    tokyo: { bg: '#fbf6ec', fg: '#2b2420', font: '"Zen Maru Gothic", sans-serif', sub: '#7a6a5a' },
-    ipod: { bg: '#111111', fg: '#ffffff', font: 'Inter, "Helvetica Neue", sans-serif', sub: '#a6a6a6' },
+    vinyls: { bg: '#f1e6cb', fg: '#2e1d0e', sub: '#7a5a35', font: '"DM Serif Display", Georgia, serif', wt: 400 }, y2k: { bg: '#ffffff', fg: '#3d1f80', sub: '#8a6ac0', font: 'Syne, Arial, sans-serif', wt: 800 },
+    aero: { bg: '#1c86ea', fg: '#fff', sub: '#d3ecff', font: '"Nunito Sans", Arial, sans-serif', wt: 800 }, tokyo: { bg: '#fbf6ec', fg: '#26231d', sub: '#8a7f6d', font: '"Zen Maru Gothic", sans-serif', wt: 700 }, ipod: { bg: '#15171a', fg: '#fff', sub: '#a4a9b0', font: F, wt: 700 },
   }[theme];
-  return canvasTex(768, 288, (g, w, h) => {
-    const round = (x, y, ww, hh, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, ww, hh, r) : g.rect(x, y, ww, hh); };
-    g.clearRect(0, 0, w, h);
-    if (theme === 'aero') { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#73c6ff'); gr.addColorStop(1, '#1563d0'); g.fillStyle = gr; round(0, 0, w, h, 60); g.fill(); g.fillStyle = 'rgba(255,255,255,.3)'; round(10, 8, w - 20, h * .42, 50); g.fill(); }
-    else if (theme === 'y2k') { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.5, '#e3eeff'); gr.addColorStop(1, '#ffe3fa'); g.fillStyle = gr; round(0, 0, w, h, 70); g.fill(); g.strokeStyle = '#c9a8ff'; g.lineWidth = 8; round(6, 6, w - 12, h - 12, 64); g.stroke(); }
-    else if (theme === 'ipod') { g.fillStyle = L.bg; round(0, 0, w, h, 40); g.fill(); }
-    else { g.fillStyle = L.bg; g.fillRect(0, 0, w, h); }
-    if (theme === 'vinyls') {
-      g.strokeStyle = 'rgba(80,50,20,.45)'; g.lineWidth = 4; g.strokeRect(14, 14, w - 28, h - 28);
-      for (const [x, y] of [[30, 30], [w - 30, 30], [30, h - 30], [w - 30, h - 30]]) { g.fillStyle = '#8a8a86'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(x - 3, y - 3, 3, 0, 7); g.fill(); }
-    }
-    if (theme === 'tokyo') {
-      g.fillStyle = '#d23a2a'; g.fillRect(0, 0, 34, h);
-      g.strokeStyle = '#d23a2a'; g.lineWidth = 8; g.strokeRect(w - 116, h / 2 - 48, 84, 96);
-      g.fillStyle = '#d23a2a'; g.font = 'bold 50px serif'; g.textAlign = 'center'; g.fillText('選', w - 74, h / 2 + 18);
-    }
-    g.fillStyle = L.fg; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    const room = w - (theme === 'tokyo' ? 200 : 90);
-    let size = 96; g.font = `bold ${size}px ${L.font}`;
-    while (g.measureText(name).width > room && size > 44) { size -= 3; g.font = `bold ${size}px ${L.font}`; }
-    let txt = name;
-    if (g.measureText(txt).width > room) { while (txt.length > 1 && g.measureText(txt + '…').width > room) txt = txt.slice(0, -1); txt += '…'; }
-    const cx = theme === 'tokyo' ? (w - 116) / 2 + 20 : w / 2;
-    const sub = Number.isFinite(count) ? `${count} ${count === 1 ? 'song' : 'songs'}` : '';
-    g.fillText(txt, cx, sub ? h / 2 + 6 : h / 2 + size * .35);
-    if (sub) { g.fillStyle = L.sub; g.font = `600 56px ${L.font}`; g.fillText(sub, cx, h / 2 + 86); }
+  return tex(1024, Math.round(1024 * h / w), (g, W, H) => {
+    const cut = { vinyls: 14, y2k: H / 2, aero: H * .36, tokyo: 10, ipod: H * .2 }[theme]; g.beginPath(); g.roundRect(0, 0, W, H, cut); g.clip(); g.fillStyle = L.bg; g.fillRect(0, 0, W, H);
+    if (theme === 'aero') { const k = g.createLinearGradient(0, 0, 0, H); k.addColorStop(0, '#6cc3ff'); k.addColorStop(.5, '#1f8bee'); k.addColorStop(1, '#0d63c8'); g.fillStyle = k; g.fillRect(0, 0, W, H); }
+    if (theme === 'vinyls') { g.strokeStyle = 'rgba(80,50,20,.5)'; g.lineWidth = 5; g.strokeRect(22, 22, W - 44, H - 44); }
+    let x = W / 2, room = W - 110; if (theme === 'tokyo') { g.fillStyle = '#d2321f'; g.fillRect(0, 0, 40, H); g.beginPath(); g.roundRect(W - 152, H / 2 - 62, 112, 124, 14); g.fill(); g.fillStyle = '#fff'; g.font = '700 80px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('選', W - 96, H / 2 + 6); x = (W - 130) / 2 + 14; room = W - 260; }
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = L.fg; const sub = Number.isFinite(count) ? `${count} ${count === 1 ? 'song' : 'songs'}` : '';
+    line(g, name, x, sub ? H * .54 : H * .64, room, H * .42, L.wt, L.font, .5); if (sub) { g.fillStyle = L.sub; line(g, sub, x, H * .83, room, H * .22, 600); }
   });
 }
 
-// ---------- what stands inside ----------
-const SIDES = {};
-function sideMat(theme) {
-  return SIDES[theme] || (SIDES[theme] = {
-    vinyls: mat({ color: 0xe9e1d2, roughness: .85 }),
-    y2k: phys({ color: 0xffffff, transparent: true, opacity: .6, roughness: .08, clearcoat: 1 }),
-    aero: phys({ color: 0xeef7ff, transparent: true, opacity: .7, roughness: .06, clearcoat: 1 }),
-    tokyo: mat({ color: 0x2c2f36, roughness: .35, metalness: .4 }),
-    ipod: mat({ color: 0xf4f4f4, roughness: .45 }),
-  }[theme]);
-}
-const SIZE = { vinyls: [31, 31, .7], y2k: [11, 7, 1.7], aero: [14.2, 12.5, 1.05], tokyo: [7.2, 6.8, .55], ipod: [12, 12, .4] };
+const TINTS = ['#ff6fcf', '#5fd4ff', '#9fe86a', '#ffc25c', '#ae90ff'], STANDINS = ['#8a6ac0', '#c8323a', '#2f8fe8', '#3a9a5a'];
 
-function item(theme, track, color, onTex, front1 = false) {
-  let cover = null;
-  const c = coverCanvas(track, color, () => { if (cover) { cover.needsUpdate = true; onTex(); } });
-  cover = new THREE.CanvasTexture(c); cover.colorSpace = THREE.SRGBColorSpace; cover.anisotropy = 8;
-  const [w, h, d] = SIZE[theme], side = sideMat(theme);
-  const front = new THREE.MeshStandardMaterial({ map: cover, roughness: theme === 'vinyls' ? .62 : .32, envMapIntensity: .45 });
-  const m = mesh(new THREE.BoxGeometry(w, h, d), [side, side, side, side, front, side]);
-  if (theme === 'vinyls' && front1) {                         // the record peeking out of the front sleeve
-    const rec = new THREE.Group(); rec.position.set(1.2, 3.2, -.05); m.add(rec);
-    const disc = mesh(new THREE.CylinderGeometry(14.6, 14.6, .22, 72), mat({ color: 0x0c0c0e, roughness: .28, metalness: .25 }), { cast: false });
-    disc.rotation.x = Math.PI / 2; rec.add(disc);
-    m.renderOrder = 1;
-  }
-  if (theme === 'y2k') {                                      // the cassette's dark shell along the top of the case
-    const shell = mesh(new THREE.BoxGeometry(w * .92, h * .18, d * .6), mat({ color: 0x1d1a24, roughness: .4 }), { cast: false });
-    shell.position.set(0, h / 2 - h * .14, 0); m.add(shell);
-  }
-  return { m, w, h, d };
-}
-
-// ---------- the crates ----------
+// Every crate is 34 wide outside. w, d: inside room for the cases; the cases are scaled to fit it.
 function box(theme, tint) {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), W = 34;
   if (theme === 'vinyls') {
-    const W = 36, D = 36, H = 14, t = 1.3;
-    const woods = ['#b07840', '#a46c36', '#b98247'].map(c => mat({ map: woodTex(c), roughness: .7 }));
-    const slat = (w, x, y, z, ry, k) => { const s = mesh(rbox(w, 3.9, t, .35), woods[k % 3]); s.position.set(x, y, z); s.rotation.y = ry; g.add(s); return s; };
-    [2.2, 6.9, 11.6].forEach((y, k) => { slat(W, 0, y, D / 2, 0, k); slat(W, 0, y, -D / 2, 0, k + 1); slat(D, W / 2, y, 0, Math.PI / 2, k + 2); slat(D, -W / 2, y, 0, Math.PI / 2, k); });
-    const post = mat({ map: woodTex('#7a4c24', '#3a2410'), roughness: .75 });
-    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const p = mesh(rbox(2.6, H, 2.6, .4), post); p.position.set(x * (W / 2 - 1.1), H / 2, z * (D / 2 - 1.1)); g.add(p); }
-    const floor = mesh(new THREE.BoxGeometry(W - 1, 1, D - 1), mat({ map: woodTex('#6b4423'), roughness: .8 }), { recv: true }); floor.position.y = .5; g.add(floor);
-    const iron = mat({ color: 0x2a2826, metalness: .8, roughness: .45 });
-    for (const x of [-1, 1]) {                                  // iron corner brackets
-      const a = mesh(new THREE.BoxGeometry(3.2, 3.2, .25), iron, { cast: false }); a.position.set(x * (W / 2 - 1.4), H - 1.9, D / 2 + .78); g.add(a);
-      const b = mesh(new THREE.BoxGeometry(.25, 3.2, 3.2), iron, { cast: false }); b.position.set(x * (W / 2 + .78), H - 1.9, D / 2 - 1.4); g.add(b);
-    }
-    for (const x of [-1, 1]) {                                  // hand holes on the sides
-      const hole = mesh(rbox(.4, 2.2, 8, .9), mat({ color: 0x1a0f07, roughness: 1 }), { cast: false }); hole.position.set(x * (W / 2 + .5), 11.6, 0); g.add(hole);
-    }
-    return { g, W, D, H, lab: { w: 23, h: 8.6, y: 6.9, z: D / 2 + t / 2 + .06 }, first: D / 2 - 5.5, gap: 3.4, lean: .3, base: 1 };
+    const D = 30, H = 15, wood = once('pineM', () => phy({ map: pine(), roughness: .55, clearcoat: .18, clearcoatRoughness: .4 })), end = once('pineE', () => std({ color: 0xa86f38, roughness: .7 })), iron = once('iron', () => std({ color: 0x33302d, metalness: .9, roughness: .38 }));
+    const slat = (w, x, y, z, ry, h = 4.2) => { const q = grp(g, [x, y, z]); q.rotation.y = ry; put(q, ext(rr(w, h, .5), 1.1, .28, 4, 6).translate(0, 0, -.55), wood); };
+    [2.5, 7.4, 12.3].forEach(y => { slat(W, 0, y, D / 2, 0); slat(W, 0, y, -D / 2, 0); slat(D - 1.2, W / 2 - .55, y, 0, Math.PI / 2); slat(D - 1.2, -W / 2 + .55, y, 0, Math.PI / 2); });
+    for (const x of [-1, 1]) for (const z of [-1, 1]) put(g, new RoundedBoxGeometry(2, H - .4, 2, 3, .3), end, [x * (W / 2 - 2), H / 2, z * (D / 2 - 1.6)]);
+    put(g, new THREE.BoxGeometry(W - 2, .8, D - 1.4), end, [0, .6, 0]);
+    for (const x of [-1, 1]) { put(g, new RoundedBoxGeometry(3, 3.4, .22, 2, .1), iron, [x * (W / 2 - 1.5), 12.3, D / 2 + .62], null, false); put(g, new RoundedBoxGeometry(3, 3.4, .22, 2, .1), iron, [x * (W / 2 - 1.5), 2.5, D / 2 + .62], null, false); }
+    many(g, once('nail', () => lathe([[0, 0], [.32, 0], [.28, .12], [0, .18]], 16).rotateX(Math.PI / 2)), once('nailM', () => std({ color: 0xc9c4bc, metalness: 1, roughness: .3 })), 8, (o, i) => o.position.set((i % 2 ? 1 : -1) * (W / 2 - 1.5), [11.5, 13.1, 1.7, 3.3][i >> 1], D / 2 + .74));
+    return { g, D, H, s: 1.12, base: 1.2, lab: [23, 9, 7.4, D / 2 + .57], first: D / 2 - 5.4, gap: 3.7, lean: .24 };
   }
   if (theme === 'y2k') {
-    const W = 17, D = 14, H = 5, col = new THREE.Color(tint);
-    const jelly = phys({ color: col, transparent: true, opacity: .55, roughness: .12, clearcoat: 1, clearcoatRoughness: .05, iridescence: .8, iridescenceIOR: 1.35, side: THREE.DoubleSide });
-    const wall = (w, x, z, ry) => { const s = mesh(rbox(w, H, 1.1, .5), jelly, { cast: false }); s.position.set(x, H / 2, z); s.rotation.y = ry; g.add(s); };
-    wall(W, 0, D / 2, 0); wall(W, 0, -D / 2, 0); wall(D, W / 2, 0, Math.PI / 2); wall(D, -W / 2, 0, Math.PI / 2);
-    const floor = mesh(rbox(W, 1, D, .5), jelly, { cast: false, recv: true }); floor.position.y = .5; g.add(floor);
-    const rimM = phys({ color: col.clone().offsetHSL(0, .1, .08), roughness: .1, clearcoat: 1, iridescence: .5 });
-    for (const [w, x, z, ry] of [[W + 1.4, 0, D / 2, 0], [W + 1.4, 0, -D / 2, 0], [D + 1.4, W / 2, 0, Math.PI / 2], [D + 1.4, -W / 2, 0, Math.PI / 2]]) { const r = mesh(rbox(w, 1.1, 2.2, .5), rimM, { cast: false }); r.rotation.y = ry; r.position.set(x, H, z); g.add(r); }
-    return { g, W, D, H, lab: { w: 13, h: 4.9, y: 2.6, z: D / 2 + .6 }, first: D / 2 - 2.6, gap: 2.4, lean: .2, base: 3.6 };
+    const D = 25, H = 11, c = new THREE.Color(tint), sh = new THREE.Shape(); { const a = rr(W, D, 4), b = rr(W - 2, D - 2, 3.2); sh.copy(a); sh.holes.push(b); }
+    const jelly = phy({ color: c, roughness: .08, transparent: true, opacity: .5, clearcoat: 1, clearcoatRoughness: .02, iridescence: .6, iridescenceIOR: 1.4, side: THREE.DoubleSide, depthWrite: false }), solid = phy({ color: c, roughness: .1, clearcoat: 1, clearcoatRoughness: .02 });
+    put(g, ext(sh, H, .3, 4, 14).rotateX(-Math.PI / 2), jelly).renderOrder = 5; put(g, slab(W - 1, D - 1, 3.6, .9, .3), solid, [0, 0, 0]);
+    const lip = new THREE.Shape(); lip.copy(rr(W + 1.8, D + 1.8, 4.8)); lip.holes.push(rr(W - 1.6, D - 1.6, 3.4)); put(g, ext(lip, 1.5, .6, 6, 16).rotateX(-Math.PI / 2), solid, [0, H - .9, 0]);
+    for (const x of [-1, 1]) put(g, new THREE.TorusGeometry(2.8, .55, 14, 40, Math.PI), solid, [x * (W / 2 + .9), H + .1, 0], [0, Math.PI / 2, 0]);
+    return { g, D, H, s: 1.02, base: 1.4, lab: [23.4, 7.8, 5.2, D / 2 + .12], first: D / 2 - 5.2, gap: 5, lean: .2, pair: 9 };
   }
   if (theme === 'aero') {
-    const W = 20, D = 18, H = 7;
-    const glass = phys({ color: 0xe6f4ff, transparent: true, opacity: .26, roughness: .03, clearcoat: 1, side: THREE.DoubleSide });
-    const wall = (w, x, z, ry) => { const s = mesh(new THREE.BoxGeometry(w, H, .5), glass, { cast: false }); s.position.set(x, H / 2 + 1, z); s.rotation.y = ry; g.add(s); };
-    wall(W, 0, D / 2, 0); wall(W, 0, -D / 2, 0); wall(D, W / 2, 0, Math.PI / 2); wall(D, -W / 2, 0, Math.PI / 2);
-    const base = mesh(rbox(W + 1.4, 1.4, D + 1.4, .6), phys({ color: 0x2f8fe8, roughness: .1, clearcoat: 1, clearcoatRoughness: .04 }), { recv: true }); base.position.y = .7; g.add(base);
-    const rimM = phys({ color: 0xffffff, roughness: .08, clearcoat: 1 });
-    for (const [w, x, z, ry] of [[W, 0, D / 2, 0], [W, 0, -D / 2, 0], [D, W / 2, 0, Math.PI / 2], [D, -W / 2, 0, Math.PI / 2]]) { const r = mesh(new THREE.CylinderGeometry(.38, .38, w, 12), rimM, { cast: false }); r.rotation.z = Math.PI / 2; r.rotation.y = ry; r.position.set(x, H + 1, z); g.add(r); }
-    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const p = mesh(new THREE.CylinderGeometry(.38, .38, H, 12), rimM, { cast: false }); p.position.set(x * W / 2, H / 2 + 1, z * D / 2); g.add(p); }
-    return { g, W, D, H, lab: { w: 13, h: 4.9, y: 4.3, z: D / 2 + .3 }, first: D / 2 - 2.6, gap: 2.3, lean: .24, base: 1.4 };
+    const D = 24, H = 11, glass = once('glass', () => phy({ color: 0xe4f5ff, roughness: .02, transparent: true, opacity: .2, clearcoat: 1, clearcoatRoughness: .01, side: THREE.DoubleSide, depthWrite: false })), aqua = once('aqua', () => phy({ color: 0x0a86e0, roughness: .1, clearcoat: 1, clearcoatRoughness: .02 })), chrome = once('chrome', () => std({ color: 0xffffff, metalness: 1, roughness: .06 }));
+    const sh = new THREE.Shape(); sh.copy(rr(W, D, 2.6)); sh.holes.push(rr(W - 1.2, D - 1.2, 2.1)); put(g, ext(sh, H, .16, 3, 12).rotateX(-Math.PI / 2), glass, [0, 1.6, 0], null, false).renderOrder = 5;
+    put(g, slab(W + 1.6, D + 1.6, 3.2, 2.2, .9, 7), aqua); const lip = new THREE.Shape(); lip.copy(rr(W + .5, D + .5, 2.8)); lip.holes.push(rr(W - 1.5, D - 1.5, 2)); put(g, ext(lip, .8, .34, 5, 14).rotateX(-Math.PI / 2), chrome, [0, H + 1.4, 0]);
+    return { g, D, H, s: 1.2, base: 2.4, lab: [23, 7.6, 7, D / 2 + .1], first: D / 2 - 4.2, gap: 4, lean: .2 };
   }
   if (theme === 'tokyo') {
-    const W = 13, D = 12, H = 5, card = mat({ map: cardboardTex(), roughness: .9 });
-    const wall = (w, x, z, ry) => { const s = mesh(new THREE.BoxGeometry(w, H, .3), card); s.position.set(x, H / 2, z); s.rotation.y = ry; g.add(s); };
-    wall(W, 0, D / 2, 0); wall(W, 0, -D / 2, 0); wall(D, W / 2, 0, Math.PI / 2); wall(D, -W / 2, 0, Math.PI / 2);
-    const floor = mesh(new THREE.BoxGeometry(W, .3, D), card, { recv: true }); floor.position.y = .15; g.add(floor);
-    const flap = (w, x, z, ry, out) => { const p = new THREE.Group(); p.position.set(x, H, z); p.rotation.y = ry; const f = mesh(new THREE.BoxGeometry(w, .22, 2.2), card); f.position.z = 1.1; p.add(f); p.rotation.x = out; g.add(p); };
-    flap(W, 0, D / 2, 0, .5); flap(W, 0, -D / 2, Math.PI, .7); flap(D * .96, W / 2, 0, Math.PI / 2, .6); flap(D * .96, -W / 2, 0, -Math.PI / 2, .55);
-    const tape = mesh(new THREE.BoxGeometry(W + .1, .7, .32), mat({ color: 0xe0cc9e, roughness: .35, transparent: true, opacity: .75 })); tape.position.set(0, H - .7, D / 2 + .02); g.add(tape);
-    const riser = mesh(new THREE.BoxGeometry(W - .8, 2.2, D - .8), card); riser.position.y = 1.1; g.add(riser);   // a block inside, so the discs stand up high
-    return { g, W, D, H, lab: { w: 9.4, h: 3.5, y: 2.5, z: D / 2 + .17 }, first: D / 2 - 2.2, gap: 1.6, lean: .22, base: 2.2 };
+    const D = 25, H = 11, m = once('cardM', () => std({ map: card(), roughness: .86 })), t = .7;
+    const wall = (w, x, z, ry) => put(g, new RoundedBoxGeometry(w, H, t, 2, .15), m, [x, H / 2, z], [0, ry, 0]); wall(W, 0, D / 2, 0); wall(W, 0, -D / 2, 0); wall(D, W / 2, 0, Math.PI / 2); wall(D, -W / 2, 0, Math.PI / 2); put(g, new THREE.BoxGeometry(W, .6, D), m, [0, .3, 0]);
+    const flap = (w, x, z, ry, a, l = 6) => { const p = grp(g, [x, H, z]); p.rotation.y = ry; const q = grp(p); q.rotation.x = a; const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2 - 1.2, l); s.lineTo(-w / 2 + 1.2, l); put(q, ext(s, .5, .08, 2, 4).rotateX(Math.PI / 2), m); };
+    flap(W, 0, -D / 2, Math.PI, -.9); flap(D, W / 2, 0, Math.PI / 2, .5, 4.5); flap(D, -W / 2, 0, -Math.PI / 2, .5, 4.5); flap(W, 0, D / 2, 0, 1.25, 3.4);
+    put(g, new THREE.BoxGeometry(4.4, H + .1, .08), once('packtape', () => phy({ color: 0xe9d6a8, roughness: .25, transparent: true, opacity: .55, clearcoat: .6 })), [0, H / 2, D / 2 + t / 2 + .01], null, false);
+    return { g, D, H, s: 1.42, base: 1, lab: [26, 8, 4.9, D / 2 + t / 2 + .09], first: D / 2 - 5, gap: 4.4, lean: .2 };
   }
-  // ipod: a white glossy box, like the packaging
-  const W = 16, D = 16, H = 6;
-  const white = phys({ color: 0xffffff, roughness: .16, clearcoat: 1, clearcoatRoughness: .04 });
-  const wall = (w, x, z, ry) => { const s = mesh(rbox(w, H, .7, .3), white); s.position.set(x, H / 2, z); s.rotation.y = ry; g.add(s); };
-  wall(W, 0, D / 2, 0); wall(W, 0, -D / 2, 0); wall(D, W / 2, 0, Math.PI / 2); wall(D, -W / 2, 0, Math.PI / 2);
-  const floor = mesh(rbox(W, .7, D, .3), white, { recv: true }); floor.position.y = .35; g.add(floor);
-  const inner = mesh(new THREE.BoxGeometry(W - 1.2, .2, D - 1.2), mat({ color: 0xcfd2d6, roughness: .6 })); inner.position.y = .8; g.add(inner);
-  return { g, W, D, H, lab: { w: 12.4, h: 4.6, y: 3, z: D / 2 + .37 }, first: D / 2 - 2.4, gap: 2.4, lean: .24, base: .8 };
+  const D = 26, H = 11, white = once('whiteG', () => phy({ color: 0xffffff, roughness: .1, clearcoat: 1, clearcoatRoughness: .02 })), sh = new THREE.Shape(); sh.copy(rr(W, D, 3.6)); sh.holes.push(rr(W - 2.4, D - 2.4, 2.6));
+  put(g, ext(sh, H, .5, 6, 14).rotateX(-Math.PI / 2), white); put(g, slab(W - 2, D - 2, 2.8, .8, .1), once('greyIn', () => std({ color: 0xc9cdd2, roughness: .6 })));
+  return { g, D, H, s: 1.26, base: .9, lab: [24, 8, 5.4, D / 2 + .02], first: D / 2 - 5, gap: 3.6, lean: .22 };
 }
-
-const TINTS = ['#ff7ad9', '#6fdcff', '#a8f07a', '#ffc96b', '#b79bff'];
-const STANDINS = ['#8a6ac0', '#c8323a', '#2f8fe8', '#3a9a5a'];
 
 // list: { name, count, tracks (up to 4, for the covers), on (its songs are on the shelf, so it stands empty) }
 export function buildCrate(theme, list, i, onTex = () => {}) {
-  const c = box(theme, TINTS[i % TINTS.length]);
-  const root = new THREE.Group(); root.add(c.g);
-  const lab = new THREE.Mesh(new THREE.PlaneGeometry(c.lab.w, c.lab.h), new THREE.MeshStandardMaterial({ map: labelTex(theme, String(list.name || ''), list.count), roughness: .55, transparent: true, envMapIntensity: .4 }));
-  lab.position.set(0, c.lab.y, c.lab.z); root.add(lab);
-  if (!list.on) {
-    // the first song stands in front, leaning back toward you; the rest behind it, a little more upright
-    const tracks = (list.tracks || []).slice(0, 4);
-    tracks.forEach((t, k) => {
-      const it = item(theme, t, STANDINS[(i + k) % 4], onTex, k === 0);
-      const z = c.first - k * c.gap;
-      it.m.position.set((k % 2 ? .5 : -.5) * (k ? 1 : 0), c.base + it.h / 2 + k * .25, z);
-      it.m.rotation.set(-c.lean + k * .06, 0, k ? (k % 2 ? 1 : -1) * .035 : 0);
-      root.add(it.m);
-    });
-  }
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(c.W * 1.35, c.D * 1.3), new THREE.MeshBasicMaterial({ map: contactTex(), transparent: true, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = .04; shadow.renderOrder = -1; root.add(shadow);
-  const s = 34 / c.W; root.scale.setScalar(s);
-  root.userData = { W: c.W * s, H: c.H * s, D: c.D * s };
+  const root = new THREE.Group(), c = box(theme, TINTS[i % TINTS.length]), M = maker(theme), made = []; root.add(c.g);
+  const [lw, lh, ly, lz] = c.lab, q = grp(root, [0, ly, lz]), slabM = { vinyls: 0xe5d8b8, y2k: 0xffffff, aero: 0x0f6fd2, tokyo: 0xf4eddd, ipod: 0x0c0d0f }[theme];
+  put(q, ext(rr(lw + .5, lh + .5, theme === 'y2k' ? 3.4 : theme === 'aero' ? 2.2 : theme === 'ipod' ? 1.2 : .25), .34, .12, 4), phy({ color: slabM, roughness: .35, clearcoat: theme === 'vinyls' || theme === 'tokyo' ? 0 : 1 }));
+  put(q, new THREE.PlaneGeometry(lw, lh), std({ map: labelTex(theme, String(list.name || ''), list.count, lw, lh), transparent: true, roughness: .45, envMapIntensity: .6 }), [0, 0, .352], null, false).renderOrder = 6;
+  if (!list.on) (list.tracks || []).slice(0, 4).forEach((t, k) => {
+    const m = M.make(t, STANDINS[(i + k) % 4], onTex); m.near(k < 2); m.pull(0); made.push(m); const h = grp(root); h.scale.setScalar(c.s); h.add(m.root);
+    const side = c.pair ? (k % 2 ? 1 : -1) * c.pair / 1.02 * .98 : (k % 2 ? .5 : -.5) * (k ? 1 : 0), row = c.pair ? k >> 1 : k;
+    h.position.set(side, c.base + row * .5, c.first - row * c.gap); h.rotation.set(-c.lean + row * .05, 0, k ? (k % 2 ? 1 : -1) * .025 : 0);
+  });
+  const sh = put(root, new THREE.PlaneGeometry(34 * 1.3, c.D * 1.36), new THREE.MeshBasicMaterial({ map: once('soft', contactTex), transparent: true, depthWrite: false }), [0, .04, 0], [-Math.PI / 2, 0, 0], false); sh.receiveShadow = false; sh.renderOrder = -1;
+  root.userData = { W: 34, H: c.H, D: c.D, free() { made.forEach(m => m.dispose()); } };
   return root;
 }

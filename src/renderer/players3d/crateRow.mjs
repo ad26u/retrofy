@@ -4,18 +4,14 @@
 // The canvas reaches up over the shelf's lip so a crate can be carried up there; only the band the crates
 // stand in takes the mouse, through plain buttons laid over each crate (also what the keyboard reaches).
 import { THREE, spring } from './kit.mjs';
-import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
+import { studio } from './pro.mjs';
 import { buildCrate } from './crateParts.mjs';
 
 export const PAGE = 3;
 const STEP = 43, REACH = 150;              // crate spacing (world units); how far the canvas reaches above the band (px)
 
-function dispose(obj) {
-  obj.traverse(o => {
-    o.geometry?.dispose?.();
-    for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose?.(); }
-  });
-}
+// Shared woods, plastics and shapes stay for the next crate; only this crate's own cases and label go.
+function dispose(obj) { obj.traverse(o => o.userData.free?.()); }
 
 // host: the band the crates stand in. onPick(list) when a crate is put on the shelf.
 export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = {}) {
@@ -24,7 +20,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch { return null; }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NeutralToneMapping ?? THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;   // keeps the covers' colours true
+  renderer.toneMapping = THREE.NeutralToneMapping ?? THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;   // keeps the covers' colours true
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(canvas);
   const hits = document.createElement('div'); hits.className = 'crate-hits'; host.appendChild(hits);
@@ -37,16 +33,12 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
   // Light like a shop: a warm key from the front left (so the covers read), a cool fill, and a rim from
   // behind that draws the crates' edges out of the wall.
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
-  scene.environmentIntensity = .55;
-  const key = new THREE.DirectionalLight(0xfff0dc, 2.6); key.position.set(-55, 120, 120); key.castShadow = true;
-  key.shadow.mapSize.set(2048, 1024); Object.assign(key.shadow.camera, { left: -110, right: 110, top: 80, bottom: -60, near: 1, far: 420 });
-  key.shadow.radius = 8; key.shadow.bias = -.0005; key.shadow.normalBias = .4;
+  scene.environment = studio(renderer); scene.environmentIntensity = .9;
+  const key = new THREE.DirectionalLight(0xfff1df, 1.9); key.position.set(-50, 105, 110); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 1024); Object.assign(key.shadow.camera, { left: -105, right: 105, top: 80, bottom: -60, near: 1, far: 420 });
+  key.shadow.radius = 6; key.shadow.bias = -.0005; key.shadow.normalBias = .3;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xdfeaff, .75); fill.position.set(80, 50, 90); scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xffffff, 1.5); rim.position.set(10, 90, -140); scene.add(rim);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a68, .35));
+  const rim = new THREE.DirectionalLight(0xe4eeff, .9); rim.position.set(60, 70, -120); scene.add(rim);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.ShadowMaterial({ opacity: .22 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 1000);
@@ -182,6 +174,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
       s.root.rotation.set(-s.lift.x * .03 - Math.max(0, s.dy.x) * .006 - (ready ? .18 : 0), s.ry + s.dx.x * .004, ready ? Math.sin(now / 90) * .03 : 0);
       if (held || Math.abs(s.lift.v) > .01 || Math.abs(s.lift.x - (s.hover ? 5 : 0)) > .01 || Math.abs(s.dx.x) + Math.abs(s.dy.x) > .01) busy = true;
     }
+    const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1.1 : 1.9; scene.environmentIntensity = dark ? .45 : .9;
     renderer.render(scene, camera);
     place();
     if (busy && !document.hidden) raf = requestAnimationFrame(tick); else last = 0;
@@ -191,6 +184,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
   prev.addEventListener('click', () => { if (page > 0) { page--; build(); onPage(page); } });
   next.addEventListener('click', () => { if (page < pages() - 1) { page++; build(); onPage(page); } });
   document.addEventListener('visibilitychange', wake);
+  new MutationObserver(wake).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // dark mode
   size();
 
   return {

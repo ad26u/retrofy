@@ -48,15 +48,17 @@ export const artistOf = t => String(t?.artists || '');
 
 // The cover as a square canvas: a calm drawn stand-in at once, then the real cover when it arrives.
 // Covers load with CORS so the canvas stays clean for WebGL; if the host refuses, the stand-in stays.
-export function coverCanvas(track, color = '#c8323a', onReady = () => {}) {
-  const c = document.createElement('canvas'); c.width = c.height = 512;
-  const g = c.getContext('2d');
+export function coverCanvas(track, color = '#c8323a', onReady = () => {}, { plain = false, size = 512 } = {}) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d'); g.scale(size / 512, size / 512);
   g.fillStyle = color; g.fillRect(0, 0, 512, 512);
   g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(330, 300, 170, 0, 7); g.fill();
+  if (!plain) {
   g.fillStyle = 'rgba(255,255,255,.92)'; g.font = 'bold 40px Inter, Arial, sans-serif';
   wrapText(g, titleOf(track), 32, 80, 448, 46, 3);
   g.font = '28px Inter, Arial, sans-serif'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(artistOf(track).slice(0, 30), 32, 470);
-  const url = track?.imageUrl;
+  }
+  const url = track?.imageUrl; g.imageSmoothingQuality = 'high';
   if (url && /^(https:\/\/|data:image\/)/.test(url)) {
     const img = new Image(); img.crossOrigin = 'anonymous'; img.decoding = 'async';
     img.onload = () => { try { g.drawImage(img, 0, 0, 512, 512); onReady(c); } catch { /* keep the stand-in */ } };
@@ -94,18 +96,6 @@ export function finishes() {
     rubber: new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: .95 }),
     white: new THREE.MeshPhysicalMaterial({ color: 0xf6f7f8, roughness: .25, clearcoat: 1, clearcoatRoughness: .06 }),
   };
-}
-
-// Turns a stored GLB (base64) into a scene, without any network or file access.
-export async function parseGLB(b64) {
-  const { GLTFLoader } = await import('../vendor/three/loaders/GLTFLoader.js');
-  const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0)).buffer;
-  return (await new GLTFLoader().parseAsync(bytes, '')).scene;
-}
-export function part(scene, name, mat) {
-  const o = scene.getObjectByName(name).clone(true);
-  o.traverse(m => { if (m.isMesh) { m.material = mat; m.castShadow = true; m.receiveShadow = true; } });
-  return o;
 }
 
 // ---------- changing the song like a person would ----------

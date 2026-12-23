@@ -1,0 +1,182 @@
+// The shelf in real 3D: a board across the room in the era's material, with the songs standing on it.
+// shelf3d.mjs still decides everything (which one is in front, scrolling, dragging, dropping); this only draws it.
+// It draws only while something moves, so a still shelf costs nothing.
+import * as K from './pro.mjs';
+import { caseMaker } from './cases.mjs';
+import { shelfPose, SHELF_FEEL } from '../shelfLayout.mjs';
+import { colorFor } from '../eras.mjs';
+const { THREE, RoundedBoxGeometry, std, phy, rr, ext, slab, lathe, put, grp, many, tex, print, F, brush, walnut, studio, clamp, eout } = K;
+
+const U = 10;                    // px per unit at scale 1
+const FAR = 150, EYE = 25;       // how far the camera stands, and how high above the board (units)
+const FRONT = 11, BACK = -29;    // the board's front and back edge
+const NEAR = 2;                  // cases this close to the front get a sharp cover and what's inside
+const DEAL = .36;                // seconds one case takes to slide in
+
+// ---------- the boards ----------
+function oak() {
+  return tex(2048, 512, (g, w, h) => {
+    g.fillStyle = '#dcb98a'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 700; i++) { const y = K.rnd(0, h), k = K.rnd() < .6; g.strokeStyle = k ? `rgba(140,92,48,${K.rnd(.05, .22)})` : `rgba(255,236,204,${K.rnd(.05, .25)})`; g.lineWidth = K.rnd(.6, 3); g.beginPath(); const p = K.rnd(0, 6), a = K.rnd(1, 7); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x * .004 + p) * a); g.stroke(); }
+  }, { rep: [1 / 70, 1 / 18] });
+}
+function board(theme) {
+  const g = new THREE.Group(), L = 330, D = FRONT - BACK, ZC = (FRONT + BACK) / 2, brass = std({ color: 0xe0b562, metalness: 1, roughness: .24 }), chrome = std({ color: 0xc4c8d4, metalness: 1, roughness: .16 });
+  // a board with rounded front edges: its cross-section pulled along the wall
+  const bar = (h, r, mat, y = 0) => { const s = rr(D, h, r); const m = ext(s, L, .01, 1, 10).translate(0, 0, -L / 2).rotateY(Math.PI / 2); return put(g, m, mat, [0, y - h / 2, ZC]); };
+  const sign = (x, y, z, w, h, r, d, mat, draw, b = .12) => { const q = grp(g, [x, y, z]); put(q, ext(rr(w, h, r), d, b, 5), mat); print(q, w - .4, h - .3, draw, [0, 0, d + .012]); return q; };
+  const word = (c, w, h, ink, size, gap = .5, font = F, weight = 700) => { c.fillStyle = ink; c.font = `${weight} ${size}px ${font}`; c.textAlign = 'center'; c.letterSpacing = `${gap}px`; c.fillText('RETROFY', w / 2 + gap / 2, h / 2 + .04); };
+  let H = 4, gloss = 0;
+  if (theme === 'vinyls') {
+    H = 5; const w = walnut(); for (const t of [w.map, w.bumpMap]) { t.rotation = Math.PI / 2; } bar(H, 1.1, phy({ ...w, bumpScale: .8, roughness: .42, clearcoat: .4, clearcoatRoughness: .25 }));
+    const s = sign(0, -H / 2, FRONT, 15, 2.7, .3, .3, brass, (c, a, b) => { c.shadowColor = 'rgba(255,240,200,.8)'; c.shadowOffsetY = 1.5; word(c, a, b, '#4a2f0c', 1.35, .75, '"DM Serif Display", Georgia, serif', 400); });
+    many(s, lathe([[0, 0], [.26, 0], [.22, .12], [0, .16]], 20).rotateX(Math.PI / 2), std({ color: 0xa87a30, metalness: 1, roughness: .3 }), 2, (o, i) => o.position.set(i ? 6.7 : -6.7, 0, .3));
+  } else if (theme === 'y2k') {
+    H = 1.7; gloss = .5; bar(H, .5, phy({ color: 0xbfeee6, roughness: .03, transparent: true, opacity: .42, clearcoat: 1, clearcoatRoughness: .01 }));
+    const edge = put(g, new RoundedBoxGeometry(L, .34, .2, 2, .1), std({ color: 0x1f8f86, emissive: 0x4fe0cf, emissiveIntensity: .5, roughness: .2 }), [0, -H / 2, FRONT - .03], null, false); edge.renderOrder = 2;
+    for (const x of [-38, 38]) { put(g, new RoundedBoxGeometry(2.6, 9, 1.2, 4, .5), chrome, [x, -H - 3.6, BACK + 3]); put(g, new RoundedBoxGeometry(2.2, .8, D - 5, 4, .35), chrome, [x, -H - .5, ZC]); }
+    sign(0, -H - 2.6, FRONT - 2.4, 18.4, 3, 1.45, .9, phy({ color: 0xf6eaff, metalness: .9, roughness: .12, iridescence: 1, iridescenceIOR: 1.6 }), (c, a, b) => word(c, a, b, '#4b2a92', 1.5, .45, 'Syne, Arial, sans-serif', 800), .4);
+    for (const x of [-7, 7]) put(g, new THREE.CylinderGeometry(.11, .11, 1.7, 12), chrome, [x, -H - .6, FRONT - 2], null, false);
+  } else if (theme === 'aero') {
+    H = 2.8; gloss = .3; bar(H, 1.2, phy({ color: 0xffffff, roughness: .08, clearcoat: 1, clearcoatRoughness: .02 }));
+    put(g, new RoundedBoxGeometry(L, .3, .5, 2, .14), std({ color: 0x0a4a80, emissive: 0x49c6ff, emissiveIntensity: 2 }), [0, -H - .05, FRONT - 2.4], null, false);
+    sign(0, -H - 2.2, FRONT - 1.6, 16.6, 3, 1.48, 1, phy({ color: 0x1287ea, roughness: .08, clearcoat: 1, clearcoatRoughness: .01, sheen: .5 }), (c, a, b) => word(c, a, b, '#fff', 1.35, .7, '"Nunito Sans", Arial, sans-serif', 800), .46);
+  } else if (theme === 'tokyo') {
+    H = 2.6; const o = oak(); o.rotation = Math.PI / 2; bar(H, .5, phy({ map: o, roughness: .5, clearcoat: .15 }));
+    const s = sign(0, -H - 2.3, FRONT - 2, 16, 3, .16, .22, std({ color: 0xfbf7ee, roughness: .8 }), (c, a, b) => { c.fillStyle = '#d2321f'; c.beginPath(); c.roundRect(.7, .5, 1.75, 1.75, .28); c.fill(); c.fillStyle = '#fff'; c.font = '700 1.2px serif'; c.textAlign = 'center'; c.fillText('音', 1.58, 1.42); c.translate(1.2, 0); word(c, a, b, '#26231d', 1.25, .6, '"Zen Maru Gothic", sans-serif', 700); }, .05);
+    for (const x of [-6.6, 6.6]) put(s, new THREE.CylinderGeometry(.07, .07, 1.6, 10), brass, [x, 2, .1], null, false);
+  } else {
+    H = 2.4; gloss = .42; bar(H, .8, phy({ color: 0x0a0b0d, roughness: .05, clearcoat: 1, clearcoatRoughness: .01, envMapIntensity: .22 }));
+    sign(0, -H - 1.9, FRONT - 1.6, 14.4, 2.5, .5, .4, phy({ color: 0xe9ebee, metalness: 1, roughness: .34, roughnessMap: brush(), anisotropy: .6 }), (c, a, b) => word(c, a, b, '#3a3d42', 1.1, .62));
+  }
+  return { g, H, gloss };
+}
+
+export function createShelfView(host, { lip } = {}) {
+  const canvas = document.createElement('canvas'); canvas.className = 'shelf-gl'; canvas.setAttribute('aria-hidden', 'true');
+  let R; try { R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch { return null; }
+  R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.02; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.autoClear = false;
+  host.appendChild(canvas);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 2, 10, 400), songs = new THREE.Group(), room = new THREE.Group(); scene.add(songs, room);
+  scene.environment = studio(R);
+  const key = new THREE.DirectionalLight(0xfff1df, 1.8); key.position.set(-34, 74, 66); key.castShadow = true; key.shadow.mapSize.set(4096, 1536);
+  Object.assign(key.shadow.camera, { left: -90, right: 90, top: 70, bottom: -46, near: 10, far: 190 }); key.shadow.radius = 5; key.shadow.bias = -.0004; key.shadow.normalBias = .04; scene.add(key);
+  const rim = new THREE.DirectionalLight(0xe4eeff, .8); rim.position.set(60, 40, -30); scene.add(rim);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(400, 120), new THREE.ShadowMaterial({ opacity: .16 })); wall.position.set(0, 30, BACK - 1);
+  // the shadow on the wall fades out below the board, so it never ends in a line
+  wall.material.onBeforeCompile = q => { q.vertexShader = q.vertexShader.replace('void main() {', 'varying float wy;\nvoid main() {\nwy = position.y + 30.;'); q.fragmentShader = q.fragmentShader.replace('void main() {', 'varying float wy;\nvoid main() {').replace('opacity * (', 'opacity * smoothstep( -24., -7., wy ) * ('); };
+  wall.receiveShadow = true; room.add(wall);
+
+  let theme = null, maker = null, plank = null, items = [], cases = new Map(), playing = null, w = 0, h = 0, k = 1, top = 0, last = null, hovered = -1, deal = null, slow = 0, want = 0;
+  const colour = t => colorFor(theme, t);
+  const redraw = () => { if (!want) want = requestAnimationFrame(() => { want = 0; if (last) draw(); }); };
+
+  function clear() { cases.forEach(c => c.dispose()); cases.clear(); }
+  function dispose(o) { o.traverse(m => { m.geometry?.dispose?.(); for (const q of [].concat(m.material || [])) { for (const n in q) if (q[n]?.isTexture) q[n].dispose(); q.dispose?.(); } }); }
+  function size(scale) {
+    k = scale; const r = host.getBoundingClientRect(); if (!r.width) return;
+    w = r.width; h = Math.round(r.bottom + 60 * k); top = r.top + r.height * .752;       // the board's top, where the drawn shelf had it
+    canvas.style.height = `${h}px`; canvas.style.top = `${-r.top}px`;
+    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); R.setSize(w, h, false);
+    const pr = R.getPixelRatio(); mirror.setSize(Math.ceil(w * pr / 2), Math.ceil(h * pr / 2)); sheen.material.uniforms.size.value.set(w * pr, h * pr);
+    const half = w / 2 / (U * k) * 1.8 + 40, q = key.shadow.camera; q.left = -half; q.right = half; q.updateProjectionMatrix();
+  }
+  // The eye is straight ahead, a little above the board; leaning moves the eye, so near things slide past far ones.
+  function look(tx, ty) {
+    const n = cam.near, u = n / FAR / (U * k), ex = tx, ey = EYE + ty; cam.position.set(ex, ey, FAR); cam.rotation.set(0, 0, 0); cam.updateMatrixWorld();
+    const l = -w / 2 * u - ex * n / FAR, r = w / 2 * u - ex * n / FAR, t = (top * u) - ey * n / FAR, b = t - h * u;
+    cam.projectionMatrix.makePerspective(l, r, t, b, n, cam.far); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  }
+  const ease = u => 1 - Math.pow(1 - clamp(u), 4);
+  function pose(s, back = 0) {
+    const f = SHELF_FEEL[theme], from = -(w / 2 / (U * k) + 22);
+    for (const [i, c] of cases) {
+      const p = shelfPose(i - s.f, f), a = 1 - p.pull, o = c.root; c.lift = c.lift ?? 0;
+      let x = p.x / U; if (deal) { const e = ease((deal.t - back - (deal.at.get(i) ?? 0)) / DEAL); x = from + (x - from) * e; }
+      // it stands on the board: in front it comes to the edge and leans back a touch; the others stand turned, spine out
+      o.position.set(x, c.lift, a * -13 + (1 - a) * 5.4); o.rotation.set(-.055 * p.pull, p.ry * Math.PI / 180, 0, 'YXZ');
+      o.visible = i !== s.dragI || true; c.pull(p.pull * (deal ? ease((deal.t - .3) / .4) : 1)); c.taken(i === s.dragI || (!!playing && items[i]?.uri === playing));
+    }
+  }
+  function sync(s) {
+    const c0 = Math.round(s.f), span = Math.ceil((w / 2 / k - SHELF_FEEL[theme].g1) / SHELF_FEEL[theme].g) + 3;
+    for (const [i, c] of cases) if (Math.abs(i - c0) > span + 3 && i !== s.dragI) { c.dispose(); cases.delete(i); }
+    for (let i = Math.max(0, c0 - span); i <= Math.min(items.length - 1, c0 + span); i++) if (!cases.has(i)) { const c = maker.make(items[i], colour(items[i]), redraw); c.i = i; cases.set(i, c); songs.add(c.root); }
+    for (const [i, c] of cases) c.near(Math.abs(i - s.f) < NEAR || i === s.dragI);
+  }
+  function paint(target = null) {
+    const pr = target ? 1 : R.getPixelRatio(); sheen.material.uniforms.size.value.set(w * pr, h * pr);
+    R.setRenderTarget(target); R.setClearColor(0, 0); R.clear();
+    R.render(scene, cam);
+  }
+  // What a glossy board mirrors: the songs upside down, drawn small (so it is a little soft) and laid on its top.
+  const mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+  const sheen = new THREE.Mesh(new THREE.PlaneGeometry(330, FRONT - BACK - .8).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: { t: { value: mirror.texture }, size: { value: new THREE.Vector2(1, 1) }, k: { value: 0 } }, transparent: true, premultipliedAlpha: true, depthWrite: false,
+    vertexShader: 'varying float z;void main(){z=position.z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform sampler2D t;uniform vec2 size;uniform float k;varying float z;void main(){vec2 p=gl_FragCoord.xy/size,o=1.6/size;vec4 c=(texture2D(t,p)*2.+texture2D(t,p+o)+texture2D(t,p-o)+texture2D(t,p+vec2(o.x,-o.y))+texture2D(t,p+vec2(-o.x,o.y)))/6.;float a=c.a*k;gl_FragColor=vec4(c.rgb/max(c.a,1e-3),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb*a,a);}',
+  })); sheen.position.set(0, .03, (FRONT + BACK) / 2); sheen.renderOrder = 3; room.add(sheen);
+  function reflect() {
+    sheen.visible = !!plank.gloss; if (!plank.gloss) return; sheen.material.uniforms.k.value = plank.gloss;
+    room.visible = false; songs.scale.y = -1; R.shadowMap.autoUpdate = false; R.setRenderTarget(mirror); R.setClearColor(0, 0); R.clear(); R.render(scene, cam);
+    songs.scale.y = 1; room.visible = true; R.shadowMap.autoUpdate = true; R.setRenderTarget(null);
+  }
+  function draw() { const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1 : 1.8; scene.environmentIntensity = dark ? .42 : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if (deal && blur) smear(); else paint(); }
+
+  // Motion blur, the way a camera does it: several moments inside one frame, averaged.
+  const N = 6; let blur = null;
+  function blurKit() {
+    const o = { type: THREE.HalfFloatType, samples: 4 }, W = Math.ceil(w), H = Math.ceil(h);   // it is moving: one pixel per pixel is plenty
+    const one = new THREE.WebGLRenderTarget(W, H, o), sum = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false });
+    const q = new THREE.Scene(), oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), vs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
+    const add = new THREE.ShaderMaterial({ uniforms: { t: { value: one.texture } }, vertexShader: vs, fragmentShader: `uniform sampler2D t;varying vec2 u;void main(){gl_FragColor=min(texture2D(t,u),vec4(12.))/${N}.;}`, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, toneMapped: false });
+    const show = new THREE.ShaderMaterial({ uniforms: { t: { value: sum.texture } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t;varying vec2 u;void main(){vec4 c=texture2D(t,u);gl_FragColor=vec4(c.rgb/max(c.a,1e-4),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb*c.a,c.a);}', blending: THREE.NoBlending, depthTest: false, depthWrite: false });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), add); m.frustumCulled = false; q.add(m);
+    return { one, sum, q, oc, m, add, show, free() { one.dispose(); sum.dispose(); add.dispose(); show.dispose(); m.geometry.dispose(); } };
+  }
+  function smear() {
+    R.setRenderTarget(blur.sum); R.setClearColor(0, 0); R.clear();
+    for (let n = 0; n < N; n++) { pose(last, n / N * .02); paint(blur.one); R.shadowMap.autoUpdate = false; R.setRenderTarget(blur.sum); blur.m.material = blur.add; R.render(blur.q, blur.oc); }
+    R.shadowMap.autoUpdate = true; R.setRenderTarget(null); R.clear(); blur.m.material = blur.show; R.render(blur.q, blur.oc);
+  }
+
+  const ray = new THREE.Raycaster(), P = new THREE.Vector3();
+  const box = i => { const c = cases.get(i); if (!c) return null; c.root.updateMatrixWorld(); let a = 1e9, b = 1e9, x = -1e9, y = -1e9; const r = canvas.getBoundingClientRect(); for (const sx of [-1, 1]) for (const sy of [0, 1]) { P.set(sx * maker.W / 2, sy * maker.H, maker.D / 2).applyMatrix4(c.root.matrixWorld).project(cam); const X = r.left + (P.x + 1) / 2 * r.width, Y = r.top + (1 - P.y) / 2 * r.height; a = Math.min(a, X); x = Math.max(x, X); b = Math.min(b, Y); y = Math.max(y, Y); } return new DOMRect(a, b, x - a, y - b); };
+
+  return {
+    canvas,
+    get dealing() { return !!deal; },
+    setTheme(t) { if (t === theme) return; clear(); maker?.dispose(); theme = t; maker = caseMaker(t); if (plank) { room.remove(plank.g); dispose(plank.g); } plank = board(t); room.add(plank.g); plank.g.traverse(m => { if (m.material?.envMapIntensity < 1) m.material.envMap = scene.environment; }); key.color.set({ vinyls: 0xffeed8, tokyo: 0xfff3e2 }[t] || 0xf6f9ff); },
+    setItems(list, { grow = false } = {}) { items = list; if (!grow) clear(); else for (const [i, c] of cases) if (items[i] !== c.track) { c.dispose(); cases.delete(i); } },
+    resize(scale) { size(scale); if (last) redraw(); },
+    markPlaying(uri) { playing = uri; if (last) redraw(); },
+    // s: { f, tx, ty, dragI }; returns true while its own small motions go on
+    frame(s, dt, real = dt) {
+      if (deal && blur && real > .045 && ++slow > 2) { blur.free(); blur = null; }   // a slow machine: smooth beats blurred
+      last = s; if (!w) return false; sync(s); let busy = false;
+      for (const [i, c] of cases) { const to = i === hovered && s.dragI < 0 && Math.abs(i - s.f) >= .5 ? .9 : 0; c.lift = K.ease(c.lift ?? 0, 14, to, dt); if (Math.abs(c.lift - to) > .01) busy = true; }
+      if (deal) { deal.t += dt; if (deal.t > deal.end) { deal = null; blur?.free(); blur = null; } busy = true; }
+      draw(); return busy;
+    },
+    pick(x, y) { const r = canvas.getBoundingClientRect(); if (!w || !last) return -1; ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), cam); const o = [...cases.values()].map(c => c.box), hit = ray.intersectObjects(o, true)[0]; if (!hit) return -1; let n = hit.object; for (;;) { const c = [...cases.values()].find(q => q.box === n); if (c) return c.i; n = n.parent; if (!n) return -1; } },
+    hover(i) { if (i === hovered) return false; hovered = i; return true; },
+    rect: box,
+    zone() { const r = canvas.getBoundingClientRect(); return { left: 0, right: w, top: r.top + top - 270 * k, bottom: r.top + top + 40 * k }; },
+    // The songs slide in along the board from its left end: the far end first, the one in front last.
+    deal({ stagger = .024 } = {}) {
+      if (!last) return 0; sync(last); const f = SHELF_FEEL[theme], shown = [...cases.keys()].map(i => [i, shelfPose(i - last.f, f).x]).filter(([, x]) => Math.abs(x) < w / 2 / k + 60).sort((a, b) => b[1] - a[1]);
+      const at = new Map(); [...cases.keys()].forEach(i => at.set(i, 0)); const st = Math.min(stagger, .34 / Math.max(1, shown.length)); shown.forEach(([i], n) => at.set(i, n * st));
+      slow = 0; deal = { t: 0, at, end: shown.length * st + DEAL + .4 }; try { blur = blurKit(); } catch { blur = null; } return shown.length;
+    },
+    // A picture of what is inside a case (or the album itself), for the one in your hand.
+    still(i, W, H) {
+      const t = items[i]; if (!t || !maker) return null; const out = document.createElement('canvas'), pr = 2; out.width = W * pr; out.height = H * pr;
+      const s2 = new THREE.Scene(); s2.environment = scene.environment; s2.environmentIntensity = scene.environmentIntensity; const l = new THREE.DirectionalLight(0xfff1df, 1.8); l.position.set(-20, 40, 50); s2.add(l);
+      const c = theme === 'ipod' ? maker.make(t, colour(t), () => shoot()) : maker.media(t, colour(t), () => shoot()), g = c.g || c.root; if (theme === 'ipod') { c.near(true); g.position.y = -maker.H / 2; } const turn = grp(s2); turn.add(g); turn.rotation.set(-.18, .22, 0);
+      const need = { vinyls: 24, y2k: 21, aero: 18.6, tokyo: 14.6, ipod: 23 }[theme], c2 = new THREE.PerspectiveCamera(20, W / H, 1, 400); c2.position.z = need / (W / H) / 2 / Math.tan(Math.PI / 18) * 1.06; let live = true;
+      function shoot() { if (!live) return; const rt = R.getPixelRatio(); R.setPixelRatio(1); R.setSize(out.width, out.height, false); R.setRenderTarget(null); R.setClearColor(0, 0); R.clear(); R.render(s2, c2); const x = out.getContext('2d'); x.clearRect(0, 0, out.width, out.height); x.drawImage(canvas, 0, 0); R.setPixelRatio(rt); R.setSize(w, h, false); if (last) draw(); }
+      shoot(); out._free = () => { live = false; c.dispose(); }; return out;
+    },
+    destroy() { clear(); maker?.dispose(); R.dispose(); canvas.remove(); },
+  };
+}

@@ -764,3 +764,64 @@ body[data-theme] #library .rec.on-r .face.sd.l,body[data-theme] #library .rec.on
 
 /* Vinyls: no wooden back panel behind the records: the room's wall (and the cover on it) shows through. */
 body[data-theme="vinyls"] #library .slab.back{display:none}
+
+/* ===== The shelf in real 3D: one canvas; the drawn shelf (used without WebGL) is out of the way ===== */
+body.gl-shelf[data-theme] #library .scene{top:84px;perspective:none}
+body.gl-shelf[data-theme] #library .scene.backl,body.gl-shelf[data-theme] #library .scene.front,body.gl-shelf[data-theme] #library #scene .rig{display:none}
+#library .shelf-gl{position:absolute;left:0;width:100%;pointer-events:none}
+#library .ghost.real{filter:drop-shadow(0 18px 18px rgba(0,0,0,.35))}
+#library .ghost.real canvas{width:100%!important;height:100%!important}
+body.focus #library .shelf-gl,body.focus #library #scene{pointer-events:none}
+
+/* ===== The buttons are photographs of real keys (players3d/keys.mjs); the icon stays live on top ===== */
+body.gl-keys[data-theme] #library .dock .ctl,body.gl-keys[data-theme] #library .digbtn,body.gl-keys[data-theme] #library .step button{position:relative;background:none;border:0;box-shadow:none;isolation:isolate;transform:none;transition:none;filter:none}
+body.gl-keys[data-theme] #library .dock .ctl::before,body.gl-keys[data-theme] #library .digbtn::before,body.gl-keys[data-theme] #library .step button::before{content:"";position:absolute;inset:-10px;z-index:-1;border-radius:0;background:var(--key) center/100% 100% no-repeat;opacity:1;box-shadow:none;transition:filter .2s;pointer-events:none}
+body.gl-keys[data-theme] #library .dock .ctl::after,body.gl-keys[data-theme] #library .digbtn::after{content:none}
+body.gl-keys[data-theme] #library .dock .ctl.big::before{background-image:var(--big)}
+body.gl-keys[data-theme] #library .digbtn::before{background-image:var(--wide)}
+body.gl-keys[data-theme] #library .step button::before{background-image:var(--mini)}
+body.gl-keys[data-theme] #library .digbtn{width:96px;height:44px;padding:0;justify-content:center}
+body.gl-keys[data-theme] #library .step button{width:30px;height:30px;color:#2b2824}
+body.gl-keys[data-theme] #library .dock .ctl:hover::before,body.gl-keys[data-theme] #library .digbtn:hover::before,body.gl-keys[data-theme] #library .step button:hover::before{filter:brightness(1.07)}
+body.gl-keys[data-theme] #library .dock .ctl:is(:active,.press)::before{background-image:var(--key-down)}
+body.gl-keys[data-theme] #library .dock .ctl.big:is(:active,.press)::before{background-image:var(--big-down)}
+body.gl-keys[data-theme] #library .digbtn:is(:active,.press)::before{background-image:var(--wide-down)}
+body.gl-keys[data-theme] #library .step button:is(:active,.press)::before{background-image:var(--mini-down)}
+body.gl-keys[data-theme] #library .dock .ctl svg,body.gl-keys[data-theme] #library .digbtn svg{transform:translateY(-1.5px)}
+body.gl-keys[data-theme] #library .dock .ctl:is(:active,.press),body.gl-keys[data-theme] #library .digbtn:is(:active,.press),body.gl-keys[data-theme] #library .step button:is(:active,.press){transform:translateY(1.5px);filter:none}
+body.gl-keys[data-theme] #library .dock .ctl{color:#2b2824}
+body.gl-keys[data-theme="vinyls"] #library .dock .ctl.big{color:#3c2508}
+body.gl-keys[data-theme="y2k"] #library .dock .ctl,body.gl-keys[data-theme="aero"] #library .dock .ctl.big{color:#fff;filter:none}
+body.gl-keys[data-theme="aero"] #library .dock .ctl:not(.big),body.gl-keys[data-theme="aero"] #library .step button{color:#0b62ad}
+body.gl-keys[data-theme="y2k"] #library .step button{color:#4b2a92}
+body.gl-keys[data-theme="ipod"] #library .dock .ctl,body.gl-keys[data-theme="ipod"] #library .step button{color:#777c83}
+
+/* ===== The bar and the buttons on top: a panel of the same material as the player ===== */
+body[data-theme] #library .dock::before{border:0;-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
+  background:var(--grain,none),linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.06) 22%,rgba(0,0,0,0) 60%,rgba(0,0,0,.09)),var(--plate,var(--panel));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.85),inset 0 0 0 1px rgba(255,255,255,.28),inset 0 -2px 2px rgba(0,0,0,.16),0 1px 1px rgba(0,0,0,.2),0 5px 0 -1px var(--side,rgba(120,120,130,.55)),0 24px 34px -4px rgba(0,0,0,.34)}
+body.dark[data-theme] #library .dock::before{background:var(--grain,none),linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.02) 22%,rgba(0,0,0,0) 60%,rgba(0,0,0,.25)),var(--plate,var(--panel));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.07),inset 0 -2px 2px rgba(0,0,0,.4),0 5px 0 -1px var(--side,rgba(0,0,0,.6)),0 24px 34px -4px rgba(0,0,0,.6)}
+body[data-theme="vinyls"]{--plate:linear-gradient(180deg,#f0e6d3,#e0d2b8);--side:#6d4324;--grain:repeating-linear-gradient(90deg,rgba(120,90,50,.035) 0 1px,transparent 1px 3px)}
+body[data-theme="y2k"]{--plate:linear-gradient(180deg,rgba(240,230,255,.82),rgba(206,184,255,.78));--side:rgba(120,80,210,.6)}
+body[data-theme="aero"]{--plate:linear-gradient(180deg,rgba(255,255,255,.95),rgba(224,241,253,.92));--side:#1f8bee}
+body[data-theme="tokyo"]{--plate:linear-gradient(180deg,#eceae5,#d5d2cb);--side:#8f8c85;--grain:repeating-linear-gradient(90deg,rgba(0,0,0,.022) 0 1px,rgba(255,255,255,.03) 1px 2px)}
+body[data-theme="ipod"]{--plate:linear-gradient(180deg,#fff,#eceef1);--side:#b9bec5}
+body.dark[data-theme="vinyls"]{--plate:linear-gradient(180deg,#3a2a1d,#2a1d13);--side:#1a100a}
+body.dark[data-theme="y2k"]{--plate:linear-gradient(180deg,rgba(66,42,116,.88),rgba(44,26,84,.88));--side:rgba(28,14,60,.9)}
+body.dark[data-theme="aero"]{--plate:linear-gradient(180deg,rgba(26,52,80,.92),rgba(14,33,54,.92));--side:#0b5aa6}
+body.dark[data-theme="tokyo"]{--plate:linear-gradient(180deg,#34332f,#262522);--side:#131210}
+body.dark[data-theme="ipod"]{--plate:linear-gradient(180deg,#26282c,#17181b);--side:#0a0b0c}
+body[data-theme] #library .top .tool,body[data-theme] #library .top .pill{border:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 0 0 1px rgba(255,255,255,.22),inset 0 -1.5px 1.5px rgba(0,0,0,.13),0 1px 1px rgba(0,0,0,.18),0 2.5px 0 -.5px var(--side),0 7px 10px -2px rgba(0,0,0,.24);background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 45%),var(--plate);transition:transform .08s,box-shadow .08s,filter .2s}
+body.dark[data-theme] #library .top .tool,body.dark[data-theme] #library .top .pill{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 45%),var(--plate);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 1px rgba(255,255,255,.06),inset 0 -1.5px 1.5px rgba(0,0,0,.35),0 2.5px 0 -.5px var(--side),0 7px 10px -2px rgba(0,0,0,.5)}
+body[data-theme] #library .top .tool:active,body[data-theme] #library .top .tool.press{transform:translateY(2.5px);box-shadow:inset 0 2px 4px rgba(0,0,0,.24),0 0 1px rgba(0,0,0,.4)}
+body[data-theme] #library .top .pill:has(input){box-shadow:inset 0 2px 5px rgba(0,0,0,.22),inset 0 0 0 1px rgba(0,0,0,.07),0 1px 0 rgba(255,255,255,.55);background:color-mix(in srgb,var(--plate-in,#fff) 72%,transparent)}
+body.dark[data-theme] #library .top .pill:has(input){--plate-in:#0c0c10;box-shadow:inset 0 2px 5px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.1)}
+/* the song's progress runs in a slot, with a little machined cap */
+body[data-theme] #library .dock .ctls .bar{height:7px;border-radius:4px;background:color-mix(in srgb,var(--ink) 20%,transparent);box-shadow:inset 0 1.5px 2.5px rgba(0,0,0,.42),0 1px 0 rgba(255,255,255,.5)}
+body.dark[data-theme] #library .dock .ctls .bar{box-shadow:inset 0 1.5px 2.5px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.1)}
+body[data-theme] #library .dock .ctls .bar i{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 7px color-mix(in srgb,var(--accent) 45%,transparent)}
+body[data-theme] #library .dock .ctls .bar::after{width:10px;height:19px;border-radius:3.5px;border:0;background:linear-gradient(90deg,#8e9196,#fbfbfc 28%,#d5d8dc 46%,#55585d 47%,#55585d 53%,#e8eaed 54%,#fff 74%,#93969b);box-shadow:0 0 0 .5px rgba(0,0,0,.45),0 2px 4px rgba(0,0,0,.4)}
+body[data-theme] #library .top .tool[aria-pressed="true"]{color:var(--accent)}
+body.focus[data-theme] #library .dock .ctls{border:0;background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 30%),var(--plate);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.7),inset 0 -2px 2px rgba(0,0,0,.14),0 5px 0 -1px var(--side),0 24px 34px -4px rgba(0,0,0,.34)}
+body.dark.focus[data-theme] #library .dock .ctls{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,0) 30%),var(--plate);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.2),inset 0 -2px 2px rgba(0,0,0,.4),0 5px 0 -1px var(--side),0 24px 34px -4px rgba(0,0,0,.6)}

@@ -3,7 +3,7 @@
 // Every player is built once and kept, and the others are built and warmed up while the app is idle,
 // so changing era is instant. In focus mode the player's own buttons, keys, lids and doors work.
 import { THREE, spring } from './kit.mjs';
-import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
+import { studio, contactTex, clamp } from './pro.mjs';
 
 const BUILDERS = {
   turntable: () => import('./turntable.mjs'),
@@ -32,28 +32,29 @@ export function createStage(host) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch { return null; }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping;   // keeps colours true
+  renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(canvas);
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+  scene.environment = studio(renderer);
   const camera = new THREE.PerspectiveCamera(26, 1, 1, 600);
-  const key = new THREE.DirectionalLight(0xfff2e2, 2.4); key.position.set(-40, 70, 40); key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  Object.assign(key.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
-  key.shadow.radius = 6; key.shadow.bias = -.0004;
+  const key = new THREE.DirectionalLight(0xfff1df, 1.75); key.position.set(-34, 70, 42); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 10, far: 170 });
+  key.shadow.radius = 5; key.shadow.bias = -.0003; key.shadow.normalBias = .05;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xffffff, .5); fill.position.set(40, 20, 40); scene.add(fill);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShadowMaterial({ opacity: .3 }));
+  const rim = new THREE.DirectionalLight(0xe4eeff, .9); rim.position.set(46, 38, -46); scene.add(rim);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShadowMaterial({ opacity: .24 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const soft = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: contactTex(), transparent: true, depthWrite: false }));
+  soft.rotation.x = -Math.PI / 2; soft.position.y = .02; scene.add(soft);
 
   const S = { sag: { x: 0, v: 0 }, yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, face: { x: -1, v: 0 } };
   const cache = new Map();                 // style -> Promise<player>
   let dev = null, style = null, want = false, waiters = [], pending = null, frameFit = null, raf = 0, last = 0, lastTick = 0, lastBusy = 0, skip = 0;
-  let onAction = () => {}, onVolume = () => {}, hover = null, dpr = window.devicePixelRatio;
+  let vol = .5, onAction = () => {}, onVolume = () => {}, hover = null, dpr = window.devicePixelRatio;
   const inFocus = () => document.body.classList.contains('focus');
   const api = {
     thud(k = 4) { S.sag.v -= k; },
@@ -80,7 +81,7 @@ export function createStage(host) {
       get(name).then(d => idle(() => {
         if (d !== dev) {
           const shown = dev?.root; if (shown) shown.visible = false;
-          scene.add(d.root);
+          scene.add(d.root); d.root.position.y = 0;
           try { renderer.setRenderTarget(rt); renderer.render(scene, camera); } finally { renderer.setRenderTarget(null); }
           scene.remove(d.root); if (shown) shown.visible = true;
         }
@@ -92,14 +93,9 @@ export function createStage(host) {
 
   function fit() {
     if (!dev) return;
-    // Frame the player: the whole thing with its media in its seat, seen a little from above.
-    // Measured once per player, while its media sits in its seat: later the media may be left off to the side
-    // (hidden, after a song change), and counting it would push the camera back a little more every resize.
-    if (!dev.frameSphere) dev.frameSphere = new THREE.Box3().setFromObject(dev.body).getBoundingSphere(new THREE.Sphere());
-    const sphere = dev.frameSphere;
-    const vfov = camera.fov * Math.PI / 180, hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const R = sphere.radius / Math.sin(Math.min(vfov, hfov) / 2) * (dev.view.zoom || 1.02);
-    frameFit = { R, look: sphere.center.clone().add(new THREE.Vector3(0, dev.view.lift || 0, 0)) };
+    // each player says where to stand; a narrower box stands further back
+    const v = dev.view; frameFit = { R: v.dist * Math.max(1, 1.42 / camera.aspect), look: new THREE.Vector3(...v.look) };
+    soft.scale.set(v.foot[0] * 1.3, v.foot[1] * 1.4, 1); key.color.set(v.cool ? 0xffffff : 0xfff1df);
   }
   function size() {
     const w = host.clientWidth, h = host.clientHeight;
@@ -123,8 +119,8 @@ export function createStage(host) {
     if (window.devicePixelRatio !== dpr) { dpr = window.devicePixelRatio; size(); }   // the page zoom changed (big screens)
     const t = now / 1000;
     const dark = document.body.classList.contains('dark');
-    key.intensity = dark ? 1.4 : 2.4; scene.environmentIntensity = (dark ? .5 : .9) * (dev?.view.env || 1);
-    ground.material.opacity = dark ? .5 : .3;
+    key.intensity = dark ? 1.15 : 1.75; scene.environmentIntensity = dark ? .52 : .9; soft.material.opacity = dark ? 1 : .85;
+    ground.material.opacity = dark ? .42 : .24;
     // the lean from deviceLife (degrees in CSS vars) turns into a small turn of the camera
     const cs = host.style;
     spring(S.yaw, (parseFloat(cs.getPropertyValue('--ry')) || 0) * .018, sdt, 1.1, .75);
@@ -169,7 +165,7 @@ export function createStage(host) {
     if (!h) return null;
     const c = dev.controls.find(k => { let o = h.object; while (o) { if (o === k.obj) return true; o = o.parent; } return false; });
     if (!c) return null;
-    const more = c.turn ? ' · turn it for volume' : '';
+    const more = c.turn && !c.only ? ' · turn it for volume' : '';
     if (c.zone) { const z = c.zone(c.obj.worldToLocal(h.point.clone())); return z ? { c, action: z[0], label: z[1] + more } : (c.turn ? { c, action: null, label: 'Turn it for volume' } : null); }
     return { c, action: c.action, label: c.label + more };
   }
@@ -201,8 +197,8 @@ export function createStage(host) {
     if (e.button !== 0) return;
     const h = hit(e);
     turned = false;
-    if (!h?.c.turn) return;
-    turning = { c: h.c, a: angleAt(h.c, e), sum: 0 };
+    if (!h?.c.turn && !h?.c.slide) return;
+    turning = { c: h.c, a: angleAt(h.c, e), y: e.clientY, sum: 0 };
     canvas.setPointerCapture?.(e.pointerId);
   });
   const stopTurn = () => { turning = null; };
@@ -215,6 +211,10 @@ export function createStage(host) {
   }, { passive: false });
   canvas.addEventListener('pointermove', e => {
     at = { x: e.clientX, y: e.clientY };
+    if (turning?.c.slide) {                    // a slider: up is louder
+      const d = turning.y - e.clientY; turning.y = e.clientY; turning.sum += Math.abs(d); if (turning.sum > 3) turned = true;
+      onVolume(d / 130); wake(); return;
+    }
     if (turning) {
       const a = angleAt(turning.c, e);
       let da = a - turning.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
@@ -239,6 +239,7 @@ export function createStage(host) {
     if (turned || !h.action) { turned = false; return; }   // that was a turn, not a press
     h.c.press?.();
     lastBusy = performance.now(); wake();
+    if (h.action === 'vol+' || h.action === 'vol-') { onVolume(h.action === 'vol+' ? .05 : -.05); return; }
     if (h.action === 'lid') {
       if (dev.setLid?.(!dev.lidOpen)) onAction(dev.lidOpen ? 'pause' : 'play', h.action);
       return;
@@ -276,7 +277,7 @@ export function createStage(host) {
       const next = await get(name);
       if (style !== name) return;              // another era was picked while this one was building
       if (dev && dev !== next) { dev.setPlaying(false); scene.remove(dev.root); }
-      dev = next; scene.add(dev.root);
+      dev = next; scene.add(dev.root); dev.setVolume?.(vol);
       if (track) { dev.place(track, color); dev.setPlaying(want); } else if (dev.loaded) dev.eject?.();
       size(); wake();
       warmTheRest();
@@ -294,6 +295,8 @@ export function createStage(host) {
     setPlaying(on) { want = !!on; if (dev && !dev.busy) dev.setPlaying(want); wake(); },
     setLcd(text) { dev?.setLcd?.(text); },
     setProgress(f, ms) { dev?.setProgress?.(f, ms); },
+    // the level shows on the player's own slider, knobs or dial
+    setVolume(v) { vol = clamp(v); dev?.setVolume?.(vol); wake(); },
     thud(k) { api.thud(k); wake(); },
     // Where the media sits, on screen: where a song dropped by hand should go.
     seatRect() {

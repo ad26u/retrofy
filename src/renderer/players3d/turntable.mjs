@@ -1,166 +1,108 @@
-// Vinyls: a walnut turntable with a brushed platter, a felt mat and a tonearm that finds the groove.
-// A record is brought in by hand, levelled over the spindle, slid down it, and settles with a small wobble.
-import { THREE, RoundedBoxGeometry, canvasTex, rnd, spring, eio, eout, lerp3, once, coverTexture, plan, within, leave, arrive, pushButton } from './kit.mjs';
+// Vinyls: a walnut turntable with a champagne aluminium top, a strobe platter and a curved tonearm.
+// The arm goes home, the record is lifted off and the next one is levelled over the spindle and let down.
+import * as K from './pro.mjs';
+const { THREE, RoundedBoxGeometry, TAU, V, std, phy, clamp, ease, rnd, rr, circ, ext, slab, lathe, inn, polar, put, grp, many, tube, tex, live, print, FLAT, F, brush, walnut, rainbow, icon, line, label, shortTime, spring, pushButton, changer, player, volumeOnly, titleOf, artistOf, lerp3, bez, eio, eout, seg } = K;
 
 export function build() {
-  const walnut = canvasTex(1024, 1024, (g, w, h) => {
-    g.fillStyle = '#4a2c18'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 420; i++) {
-      const y = Math.random() * h, amp = rnd(2, 14), f = rnd(.004, .012), ph = rnd(0, 6.3);
-      g.strokeStyle = `rgba(${Math.random() < .5 ? '35,18,8' : '140,90,52'},${rnd(.05, .22)})`;
-      g.lineWidth = rnd(.6, 3.2); g.beginPath();
-      for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x * f + ph) * amp + Math.sin(x * f * 3.1) * amp * .3);
-      g.stroke();
-    }
-  });
-  const brushed = canvasTex(512, 512, g => {
-    g.fillStyle = '#b8b8b8'; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 1600; i++) { const c = () => (Math.random() < .5 ? 255 : 120); g.strokeStyle = `rgba(${c()},${c()},${c()},${rnd(.03, .1)})`; g.lineWidth = rnd(.4, 1.2); g.beginPath(); g.arc(256, 256, rnd(10, 256), 0, 7); g.stroke(); }
-  }, { srgb: false });
-  const grooves = canvasTex(1024, 1024, (g, w, h) => {
-    const cx = w / 2, cy = h / 2;
-    g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, w, h);
-    for (let r = 175; r < 505; r += 1.3) { g.strokeStyle = Math.random() < .5 ? '#5a5a5a' : '#b8b8b8'; g.lineWidth = .9; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
-    for (const r of [235, 300, 360, 420, 470]) { g.strokeStyle = '#e8e8e8'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
-    g.fillStyle = '#d8d8d8'; g.beginPath(); g.arc(cx, cy, 175, 0, 7); g.fill();
-  }, { srgb: false });
+  const root = new THREE.Group(), body = grp(root), br = brush(), w = walnut();
   const M = {
-    wood: new THREE.MeshPhysicalMaterial({ map: walnut, roughness: .5, clearcoat: .45, clearcoatRoughness: .3, envMapIntensity: .7 }),
-    alu: new THREE.MeshStandardMaterial({ color: 0xa9abaf, metalness: 1, roughness: .42, roughnessMap: brushed, envMapIntensity: .8 }),
-    chrome: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: .08 }),
-    black: new THREE.MeshStandardMaterial({ color: 0x141414, metalness: .2, roughness: .55 }),
-    rubber: new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: .95 }),
-    felt: new THREE.MeshStandardMaterial({ color: 0x1b1b1d, roughness: 1 }),
-    vinyl: new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: .62, roughnessMap: grooves, clearcoat: .35, clearcoatRoughness: .22, envMapIntensity: .7 }),
-    led: new THREE.MeshStandardMaterial({ color: 0x331100, emissive: 0xff5a1a, emissiveIntensity: 0 }),
-    brass: new THREE.MeshStandardMaterial({ color: 0xc9a25a, metalness: 1, roughness: .28 }),
+    wood: phy({ ...w, bumpScale: .6, roughness: .46, clearcoat: .35, clearcoatRoughness: .28 }),
+    plate: phy({ color: 0xc9b48f, metalness: 1, roughness: .46, roughnessMap: br, anisotropy: .55 }),
+    alu: phy({ color: 0xcfcdc9, metalness: 1, roughness: .32, anisotropy: .8, anisotropyRotation: Math.PI / 2 }),
+    chrome: std({ color: 0xffffff, metalness: 1, roughness: .06 }), brass: std({ color: 0xd9ab58, metalness: 1, roughness: .2 }),
+    black: std({ color: 0x121213, roughness: .5 }), rubber: std({ color: 0x161617, roughness: .88 }),
+    satin: std({ color: 0xcfcac2, metalness: 1, roughness: .26 }), glow: std({ color: 0x220a02, emissive: 0xff6a22, emissiveIntensity: 0 }),
   };
-  const add = (parent, geo, mat, set = {}) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; Object.assign(m.position, set.p || {}); if (set.r) m.rotation.set(...set.r); parent.add(m); return m; };
-
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const W = 46, D = 36, H = 6.2;
-  add(body, new RoundedBoxGeometry(W, H, D, 6, 1.1), M.wood, { p: { y: H / 2 + 1.2 } });
-  add(body, new RoundedBoxGeometry(W - 3, .35, D - 3, 4, .15), M.alu, { p: { y: H + 1.2 + .1 } });
-  for (const [x, z] of [[-W / 2 + 4, -D / 2 + 4], [W / 2 - 4, -D / 2 + 4], [-W / 2 + 4, D / 2 - 4], [W / 2 - 4, D / 2 - 4]]) add(body, new THREE.CylinderGeometry(2, 2.3, 1.2, 32), M.rubber, { p: { x, y: .6, z } });
-  const topY = H + 1.2 + .3;
-  const PX = -5, PZ = .5;
-  const platter = new THREE.Group(); platter.position.set(PX, topY, PZ); body.add(platter);
-  add(platter, new THREE.CylinderGeometry(15.6, 15.6, 1.8, 128), M.alu, { p: { y: .9 } });
-  add(platter, new THREE.TorusGeometry(15.6, .22, 16, 160), M.chrome, { p: { y: 1.8 }, r: [Math.PI / 2, 0, 0] });
-  for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2; add(platter, new THREE.BoxGeometry(.5, .5, .2), M.chrome, { p: { x: Math.cos(a) * 15.62, y: 1.1, z: Math.sin(a) * 15.62 }, r: [0, -a, 0] }); }
-  add(platter, new THREE.CylinderGeometry(14.9, 14.9, .25, 128), M.felt, { p: { y: 1.92 } });
-  add(platter, new THREE.CylinderGeometry(.36, .36, 2.4, 24), M.chrome, { p: { y: 2.6 } });
-  add(platter, new THREE.SphereGeometry(.36, 24, 12), M.chrome, { p: { y: 3.8 } });
-  // two records, so the old one can leave while the new one comes in
-  function makeRecord() {
-    const record = new THREE.Group(); record.visible = false; platter.add(record);
-    add(record, new THREE.CylinderGeometry(14.8, 14.8, .22, 160, 1), M.vinyl);
-    add(record, new THREE.CircleGeometry(14.8, 160), M.vinyl, { p: { y: .115 }, r: [-Math.PI / 2, 0, 0] }).castShadow = false;
-    const labelMat = new THREE.MeshPhysicalMaterial({ roughness: .6, clearcoat: .2 });
-    add(record, new THREE.CircleGeometry(4.9, 96), labelMat, { p: { y: .125 }, r: [-Math.PI / 2, 0, 0] }).castShadow = false;
-    record.position.set(0, 2.15, 0);
-    return { g: record, setLabel(track, color) { labelMat.map?.dispose(); labelMat.map = coverTexture(track, color); labelMat.needsUpdate = true; } };
+  for (const [x, z] of [[-18, -13], [18, -13], [-18, 13], [18, 13]]) {
+    put(body, lathe([[0, 0], [2.1, 0], [2.4, .3], [2.4, .8], [0, .8]], 48), M.rubber, [x, 0, z]);
+    put(body, lathe([[0, 0], [2.5, 0], [2.7, .18], [2.7, .75], [2.5, .95], [0, .95]], 64), M.brass, [x, .75, z]);
   }
-  const recs = [makeRecord(), makeRecord()];
-  let cur = 0;
-  // tonearm
-  const arm = new THREE.Group(); arm.position.set(W / 2 - 8.5, topY, -D / 2 + 9.5); body.add(arm);
-  add(arm, new THREE.CylinderGeometry(2.6, 2.9, 1.1, 64), M.alu, { p: { y: .55 } });
-  add(arm, new THREE.TorusGeometry(2.6, .12, 12, 64), M.chrome, { p: { y: 1.1 }, r: [Math.PI / 2, 0, 0] });
-  add(arm, new THREE.CylinderGeometry(.7, .7, 3.4, 32), M.chrome, { p: { y: 2.6 } });
-  const swing = new THREE.Group(); swing.position.y = 4.1; arm.add(swing);
-  const lift = new THREE.Group(); swing.add(lift);
-  add(lift, new THREE.SphereGeometry(.95, 32, 16), M.chrome);
-  const ARM_LEN = 19;
-  add(lift, new THREE.CylinderGeometry(.32, .32, ARM_LEN, 24), M.chrome, { p: { z: ARM_LEN / 2 }, r: [Math.PI / 2, 0, 0] });
-  const head = new THREE.Group(); head.position.set(0, -.2, ARM_LEN); head.rotation.y = -.38; lift.add(head);
-  add(head, new RoundedBoxGeometry(2.0, .35, 3.2, 3, .12), M.alu, { p: { z: 1.2 } });
-  add(head, new RoundedBoxGeometry(1.2, .9, 1.7, 3, .15), new THREE.MeshStandardMaterial({ color: 0x8a1c14, roughness: .4 }), { p: { y: -.55, z: 1.5 } });
-  add(head, new THREE.CylinderGeometry(.08, .08, 1.6, 8), M.chrome, { p: { x: 1.3, z: 1.4 }, r: [0, 0, Math.PI / 2] });
-  add(lift, new THREE.CylinderGeometry(.42, .42, 4.5, 24), M.chrome, { p: { z: -2.4 }, r: [Math.PI / 2, 0, 0] });
-  add(lift, new THREE.CylinderGeometry(1.35, 1.35, 2.4, 48), M.black, { p: { z: -4.6 }, r: [Math.PI / 2, 0, 0] });
-  const rest = new THREE.Group(); rest.position.set(W / 2 - 4.2, topY, -D / 2 + 9.5 + 14); body.add(rest);
-  add(rest, new THREE.CylinderGeometry(.35, .35, 3.6, 16), M.chrome, { p: { y: 1.8 } });
-  add(rest, new THREE.TorusGeometry(.55, .15, 8, 24, Math.PI), M.rubber, { p: { y: 3.7 }, r: [0, Math.PI / 2, 0] });
-  // buttons you can press in focus mode: START·STOP, and the 45 button skips to the next song; the knob goes back
-  const bStart = add(body, new THREE.CylinderGeometry(1.1, 1.1, .55, 40), M.alu, { p: { x: -W / 2 + 4.5, y: topY + .25, z: D / 2 - 3.5 } });
-  const bNext = add(body, new THREE.CylinderGeometry(1.1, 1.1, .55, 40), M.alu, { p: { x: -W / 2 + 7.7, y: topY + .25, z: D / 2 - 3.5 } });
-  const knob = add(body, new THREE.CylinderGeometry(1.6, 1.75, 1.6, 48), M.chrome, { p: { x: W / 2 - 4.5, y: topY + .8, z: D / 2 - 4 } });
-  const legend = canvasTex(512, 64, g => { g.clearRect(0, 0, 512, 64); g.fillStyle = 'rgba(30,20,10,.75)'; g.font = 'bold 26px Arial'; g.fillText('START·STOP', 6, 40); g.fillText('▶▶', 222, 40); });
-  add(body, new THREE.PlaneGeometry(8, 1), new THREE.MeshBasicMaterial({ map: legend, transparent: true }), { p: { x: -W / 2 + 8.4, y: topY + .02, z: D / 2 - 1.7 }, r: [-Math.PI / 2, 0, 0] }).castShadow = false;
-  add(body, new THREE.SphereGeometry(.32, 16, 8), M.led, { p: { x: -W / 2 + 12, y: topY + .2, z: D / 2 - 3.5 } });
-  add(body, new RoundedBoxGeometry(9, .12, 1.4, 2, .05), M.brass, { p: { x: 4, y: topY + .05, z: D / 2 - 2.6 } });
-  const controls = [pushButton(bStart, 'toggle', 'Start / stop'), pushButton(bNext, 'next', 'Next song'), Object.assign(pushButton(knob, 'prev', 'Previous song', { depth: .18 }), { turn: true, spin(da) { knob.rotation.y -= da; } })];
-  controls.push({ obj: lift, action: 'toggle', label: 'Lift or lower the arm', press() {}, update() {} });
+  put(body, slab(46, 36, 3.4, 5.6, .55, 7), M.wood, [0, 1.6, 0]);
+  put(body, slab(44.6, 34.6, 3, .5, .02), M.black, [0, 7, 0]);
+  put(body, slab(45.4, 35.4, 3.2, .75, .2), M.plate, [0, 7.4, 0]);
+  const Y = 8.15, PX = -5.2, PZ = 0;
+  // platter: a machined ring with a strobe band, sitting in its own shadow gap
+  put(body, polar(0, 16.5), M.black, [PX, Y + .012, PZ], null, false);
+  put(body, lathe([[16.5, 0], [16.75, 0], [16.75, .1], [16.5, .1]], 128), M.satin, [PX, Y, PZ]);
+  const plat = grp(body, [PX, Y + .25, PZ]);
+  put(plat, lathe([[0, 0], [15.3, 0], [15.7, .25], [15.7, 1.55], [15.45, 1.85], [15.1, 1.95], [15.1, 1.75], [0, 1.75]], 160), M.alu);
+  many(plat, new THREE.SphereGeometry(.17, 10, 8), M.black, 288, (o, i) => { const row = i % 3, a = i / 288 * TAU; o.position.set(Math.cos(a) * 15.7, .5 + row * .38, Math.sin(a) * 15.7); o.scale.set(1, .8, 1); });
+  const ridges = [[0, 0]]; for (let r = 5.6; r < 14.8; r += .46) ridges.push([r, 0], [r + .08, .07], [r + .3, .07], [r + .38, 0]);
+  put(plat, inn([[0, .18], [5.2, .18], [5.3, .1], ...ridges.slice(1).map(p => [p[0], p[1] + .12]), [14.95, 0]], 128), M.rubber, [0, 1.72, 0]);
+  // the record
+  const groove = tex(8, 2048, (g, W, H) => { for (let y = 0; y < H; y++) { const v = 105 + 70 * Math.sin(y * 1.9) + rnd(-30, 30); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, y, W, 1); } for (const y of [40, 420, 800, 1190, 1560, 1960]) { g.fillStyle = '#383838'; g.fillRect(0, y, W, 16); } }, { srgb: false });
+  const edgeG = lathe([[0, 0], [14.85, 0], [15, .1], [14.85, .2], [0, .2]], 160), edgeM = std({ color: 0x08080a, roughness: .4 }), topG = polar(5.1, 14.85, 256);
+  const topM = phy({ color: 0x060607, roughness: .5, roughnessMap: groove, bumpMap: groove, bumpScale: .5, anisotropy: 1, anisotropyRotation: Math.PI / 2, clearcoat: .25, clearcoatRoughness: .3 });
+  function makeRecord() {
+    const g = grp(body), spin = grp(g); put(spin, edgeG, edgeM); put(spin, topG, topM, [0, .206, 0], null, false);
+    const lb = label(1024, 1024, (c, art, tr) => {
+      c.beginPath(); c.arc(512, 512, 512, 0, 7); c.clip(); c.drawImage(art, 0, 0, 1024, 1024);
+      const k = c.createLinearGradient(0, 640, 0, 1000); k.addColorStop(0, 'rgba(10,6,4,0)'); k.addColorStop(.55, 'rgba(10,6,4,.72)'); c.fillStyle = k; c.fillRect(0, 600, 1024, 424);
+      c.fillStyle = '#fff6e6'; c.textAlign = 'center'; line(c, titleOf(tr), 512, 822, 620, 62, 700); c.fillStyle = 'rgba(255,246,230,.8)'; line(c, artistOf(tr), 512, 886, 460, 42, 400);
+      c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 6; c.beginPath(); c.arc(512, 512, 488, 0, 7); c.stroke();
+    });
+    put(spin, new THREE.CircleGeometry(4.95, 96), phy({ map: lb.t, roughness: .55, clearcoat: .15 }), [0, .215, 0], FLAT, false);
+    return { g, spin, set: lb.set };
+  }
+  put(plat, lathe([[0, 0], [.34, 0], [.34, 1.1], [.2, 1.4], [0, 1.46]], 32), M.chrome, [0, 1.9, 0]);
 
-  // where the arm points: the needle starts at the outer groove and creeps inward as the song goes on
-  const pivot = new THREE.Vector2(arm.position.x, arm.position.z), centre = new THREE.Vector2(PX, PZ);
-  const stylusAt = r => pivot.clone().add(new THREE.Vector2(Math.sin(r), Math.cos(r)).multiplyScalar(ARM_LEN + 1.4));
-  const ARM_REST = Math.atan2(4.3, 14);
-  const angleFor = radius => { let best = ARM_REST, err = 1e9; for (let r = ARM_REST; r > ARM_REST - 2.2; r -= .002) { const e = Math.abs(stylusAt(r).distanceTo(centre) - radius); if (e < err) { err = e; best = r; } } return best; };
-  const ARM_START = angleFor(13.6), ARM_END = angleFor(6.4);
-  const RPM33 = 33.333 * 2 * Math.PI / 60;
-  const S = { armY: { x: ARM_REST, v: 0 }, armX: { x: 0, v: 0 } };
+  // tonearm: gimbal, curved tube, knurled counterweight, angled headshell
+  const AX = 16.2, AZ = -9.6, L = 23.2, arm = grp(body, [AX, Y, AZ]);
+  put(arm, lathe([[0, 0], [4.1, 0], [4.1, .3], [3.8, .5], [2.9, .55], [2.8, 1.3], [2.5, 1.5], [0, 1.5]], 96), M.satin);
+  many(arm, new THREE.BoxGeometry(.05, .06, .36), M.black, 40, (o, i) => { const a = i / 40 * TAU; o.position.set(Math.cos(a) * 3.35, .55, Math.sin(a) * 3.35); o.rotation.y = -a + Math.PI / 2; });
+  put(arm, lathe([[0, 0], [1.15, 0], [1.15, 1.9], [.9, 2.1], [0, 2.1]], 64), M.chrome, [0, 1.5, 0]);
+  const swing = grp(arm, [0, 4.35, 0]);
+  for (const s of [-1, 1]) { put(swing, new RoundedBoxGeometry(.45, 2.2, 1.7, 4, .2), M.satin, [s * 1.25, .1, 0]); put(swing, lathe([[0, 0], [.42, 0], [.42, .16], [0, .2]], 32), M.brass, [s * 1.48, .3, 0], [0, 0, -s * Math.PI / 2]); }
+  put(swing, new RoundedBoxGeometry(2.9, .4, 1.7, 4, .18), M.satin, [0, -.95, 0]);
+  const lift = grp(swing, [0, .3, 0]);
+  put(lift, lathe([[0, -1.1], [.62, -1.1], [.72, -.95], [.72, .95], [.62, 1.1], [0, 1.1]], 48), M.chrome, [0, 0, 0], [Math.PI / 2, 0, 0]);
+  const hd = .38, end = [Math.sin(hd) * 3.9, 0, L - Math.cos(hd) * 3.9];
+  put(lift, tube([[0, 0, 0], [0, 0, 4.5], [.45, 0, 8.5], [1.55, 0, 13], [1.95, 0, 16.5], end], .3, 120), M.chrome);
+  put(lift, lathe([[0, 0], [.42, 0], [.42, 5.4], [0, 5.4]], 32), M.chrome, [0, 0, -.6], [-Math.PI / 2, 0, 0]);
+  const cw = grp(lift, [0, 0, -3]); cw.rotation.x = -Math.PI / 2;
+  put(cw, lathe([[0, 0], [1.35, 0], [1.5, .15], [1.5, .75], [1.35, .8], [1.35, .95], [1.55, 1], [1.55, 2.7], [1.35, 2.95], [0, 2.95]], 80), M.satin);
+  many(cw, new THREE.BoxGeometry(.09, 1.4, .09), M.satin, 64, (o, i) => { const a = i / 64 * TAU; o.position.set(Math.cos(a) * 1.56, 1.85, Math.sin(a) * 1.56); o.rotation.y = -a; });
+  const head = grp(lift, end); head.rotation.y = -hd;
+  put(head, lathe([[0, -.5], [.44, -.5], [.44, .5], [0, .5]], 32), M.black, [0, 0, 0], [Math.PI / 2, 0, 0]);
+  put(head, slab(1.9, 3.5, .5, .24, .07), M.satin, [0, -.18, 2.4]);
+  many(head, new THREE.CylinderGeometry(.17, .17, .1, 16), M.black, 4, (o, i) => o.position.set(i % 2 ? .45 : -.45, .08, 1.7 + (i >> 1) * 1.1));
+  put(head, new RoundedBoxGeometry(1.35, .95, 2, 4, .14), phy({ color: 0xb8321e, roughness: .3, clearcoat: .6 }), [0, -.66, 2.7]);
+  put(head, new THREE.ConeGeometry(.09, .5, 12), M.chrome, [0, -1.3, 3.5], [Math.PI, 0, 0]);
+  put(head, tube([[.9, -.05, 2.9], [1.7, 0, 2.9], [2.2, .35, 3]], .08, 20, 10), M.chrome);
+  const rest = grp(body, [AX + 1.2, Y, 1.2]);
+  put(rest, lathe([[0, 0], [.7, 0], [.7, .2], [.36, .35], [.36, 3.4], [0, 3.4]], 32), M.chrome);
+  put(rest, new THREE.TorusGeometry(.52, .15, 12, 32, Math.PI), M.rubber, [0, 3.95, 0], [0, 0, Math.PI]);
 
-  // the record's path, in the deck's own space: on the mat, just over the spindle, back to the shelf (left),
-  // and coming from the shelf a little higher and nearer, so the two pass each other
-  const baseY = topY + 2.15;
-  const SEAT = [PX, baseY, PZ], HOVER = [PX, baseY + 2.6, PZ];
-  const OUT_VIA = [PX - 14, baseY + 6, PZ - 2], ASIDE = [PX - 34, baseY + 10, PZ - 4];
-  const AWAY = [PX - 32, baseY + 14, PZ + 6], IN_VIA = [PX - 12, baseY + 9, PZ + 4];
-  // the arm has to be home before a record can come off: the swap waits for it
-  const P = has => { const p = plan(has); if (!has) return p; const d = .45; return { ...p, out: [p.out[0] + d, p.out[1] + d], in: [p.in[0] + d, p.in[1] + d], seat: [p.seat[0] + d, p.seat[1] + d], end: p.end + d }; };
-  let T = -1, plan_ = null, loaded = false, playing = false, omega = 0, songT = 0, wob = 0, next = null, leaving = null;
-  const inHand = r => { if (r.g.parent !== body) body.attach(r.g); };
-  const onMat = r => { r.g.position.set(...SEAT); r.g.rotation.set(0, r.g.rotation.y, 0); platter.attach(r.g); };
-  const hold = (r, p, k, side = 1) => { r.g.position.set(...p); r.g.rotation.x = .32 * k; r.g.rotation.z = -.14 * k * side; };
+  // front controls
+  put(body, lathe([[0, 0], [2, 0], [2, .06], [1.85, .06]], 64), M.black, [-19, Y + .005, 13.6], null, false);
+  const start = put(body, lathe([[0, 0], [1.72, 0], [1.72, .42], [1.55, .58], [1.2, .5], [0, .44]], 72), M.alu, [-19, Y, 13.6]);
+  const pills = [0, 1].map(i => { const g = grp(body, [-14.6 + i * 3, Y, 14.7]); put(g, slab(2.5, 1.5, .6, .4, .12), M.satin); print(g, 1.6, 1.2, c => { c.fillStyle = '#2a2118'; icon(c, i ? 'next' : 'prev', .8, .6, .5); }, [0, .415, 0], FLAT); return g; });
+  put(body, lathe([[0, 0], [.42, 0], [.42, .2], [.3, .3], [0, .34]], 32), M.glow, [-9, Y, 14.9]);
+  put(body, slab(1.5, 11, .7, .06, .02), M.black, [20.4, Y, 9.4], null, false);
+  const cap = grp(body, [20.4, Y + .03, 9.4]); put(cap, slab(2, 1.7, .4, .8, .22), M.satin); put(cap, new THREE.BoxGeometry(1.5, .05, .1), M.black, [0, .81, 0], null, false);
+  many(body, new THREE.BoxGeometry(.5, .02, .06), M.black, 11, (o, i) => { o.position.set(19, Y + .015, 4.6 + i * .96); o.scale.x = i % 5 ? .6 : 1.1; });
+  print(body, 7, 1.2, g => { g.fillStyle = '#d9ab58'; g.font = `600 .82px ${F}`; g.textAlign = 'center'; g.fillText('Retrofy', 3.5, .6); }, [0, 4.4, 18.012]);
 
-  return {
-    root, body, view: { yaw: -.55, pitch: .62, zoom: .8 }, controls,
-    seatPoint: new THREE.Vector3(PX, baseY, PZ),
-    get humming() { return false; },
-    get busy() { return T >= 0; },
-    get loaded() { return loaded; },
-    place(track, color) { const r = recs[cur]; r.setLabel(track, color); r.g.visible = true; inHand(r); onMat(r); loaded = true; recs[1 - cur].g.visible = false; },
-    insert(track, color) {
-      playing = false; T = 0;
-      leaving = loaded ? recs[cur] : null;
-      if (leaving) { cur = 1 - cur; inHand(leaving); }
-      next = recs[cur]; next.setLabel(track, color); next.g.visible = true; inHand(next); hold(next, AWAY, 1);
-      next.g.rotation.y = Math.random() * 6; plan_ = P(!!leaving); loaded = false;
+  const P = new THREE.Vector2(AX, AZ), C = new THREE.Vector2(PX, PZ);
+  const at = r => { let best = 0, e = 9e9; for (let a = 0; a > -1.6; a -= .002) { const d = Math.abs(P.clone().add(new THREE.Vector2(Math.sin(a), Math.cos(a)).multiplyScalar(L)).distanceTo(C) - r); if (d < e) { e = d; best = a; } } return best; };
+  const A0 = at(13.4), A1 = at(6.2), RY = Y + 2.25;
+  const ch = changer({
+    make: makeRecord, seat: [PX, RY, PZ], hover: [PX, RY + 3, PZ], outVia: [PX - 15, RY + 8, PZ - 2], aside: [PX - 40, RY + 12, PZ - 4], away: [PX - 38, RY + 17, PZ + 8], inVia: [PX - 13, RY + 11, PZ + 5],
+    tilt: (k, side) => [.34 * k, 0, -.16 * k * side], delay: .45, thud: 5, onSeat: () => { wob = 1; },          // the arm goes home before a record comes off
+  });
+  let yaw = .03, up = -.05, om = 0, wob = 0;
+  const controls = [
+    pushButton(start, 'toggle', 'Start / stop', { depth: .3 }), pushButton(pills[0], 'prev', 'Previous song', { depth: .22 }), pushButton(pills[1], 'next', 'Next song', { depth: .22 }),
+    volumeOnly(cap, 'Volume · slide it', { slide: true }), { obj: swing, action: 'toggle', label: 'Lift or lower the arm', press() {}, update() {} },
+  ];
+  return player({
+    root, body, ch, controls, seatPoint: V(PX, RY, PZ), view: { look: [0, 5, .5], dist: 93, yaw: -.5, pitch: .6, foot: [46, 36] },
+    update(dt, t, s) {
+      om = ease(om, s.play ? 1.5 : 1.1, s.play ? 3.49 : 0, dt); plat.rotation.y -= om * dt; ch.now.spin.rotation.y -= om * dt;
+      if (wob > .001) { wob *= Math.pow(.02, dt); ch.now.spin.rotation.x = Math.sin(t * 26) * .012 * wob; ch.now.spin.rotation.z = Math.cos(t * 24) * .012 * wob; }
+      const on = s.play && om > 2, to = on ? A0 + (A1 - A0) * s.prog : .03;
+      yaw = ease(yaw, ch.busy ? 7 : 2.6, to, dt); up = ease(up, 4, on && Math.abs(yaw - to) < .02 ? .0205 : -.06, dt); swing.rotation.y = yaw; lift.rotation.x = up;
+      M.glow.emissiveIntensity = ease(M.glow.emissiveIntensity, 8, s.play ? 2.4 : 0, dt); cap.position.z = ease(cap.position.z, 12, 13.2 - s.vol * 7.6, dt);
     },
-    eject() { if (loaded && T < 0) { playing = false; T = 0; leaving = recs[cur]; inHand(leaving); next = null; plan_ = P(true); loaded = false; } },
-    setPlaying(on) { playing = !!on && loaded; },
-    update(dt, t, api) {
-      if (T >= 0) {
-        const p = T; T += dt; const L = plan_;
-        if (leaving) {
-          const u = within(T, L.out);
-          if (u > 0) hold(leaving, leave(u, SEAT, HOVER, OUT_VIA, ASIDE), Math.min(1, u * 1.6), -1);
-          if (u >= 1) { leaving.g.visible = false; leaving = null; }
-        }
-        if (next) {
-          const a = within(T, L.in), d = eio(within(T, L.seat));
-          next.g.visible = T >= L.in[0];
-          if (T < L.seat[1]) hold(next, d > 0 ? lerp3(HOVER, SEAT, d) : arrive(a, AWAY, IN_VIA, HOVER), 1 - eout(a));
-          if (once(T, p, L.seat[1])) { onMat(next); wob = 1; songT = 0; api.thud(6); }
-        }
-        if (T > L.end) { T = -1; loaded = !!next; next = null; if (loaded) api.started(); }
-      }
-      const rec = recs[cur];
-      if (wob > .001) { wob *= Math.pow(.02, dt); rec.g.rotation.x = Math.sin(t * 26) * .012 * wob; rec.g.rotation.z = Math.cos(t * 24) * .012 * wob; }
-      // belt drive: spins up slowly and coasts down
-      const spin = playing && T < 0;
-      omega += ((spin ? RPM33 : 0) - omega) * Math.min(1, dt * (spin ? 1.1 : .9));
-      platter.rotation.y -= omega * dt;
-      const armOn = spin && omega > RPM33 * .6;
-      const playAt = ARM_START + (ARM_END - ARM_START) * songT;
-      spring(S.armY, armOn ? playAt : ARM_REST, dt, T >= 0 ? 1.1 : .45, .95);
-      spring(S.armX, armOn && Math.abs(S.armY.x - playAt) < .03 ? .055 : -.02, dt, .9, .9);
-      swing.rotation.y = S.armY.x; lift.rotation.x = S.armX.x;
-      M.led.emissiveIntensity = spin ? 2.2 : 0;
-      controls.forEach(c => c.update(dt));
-    },
-    setProgress(f) { if (Number.isFinite(f)) songT = Math.max(0, Math.min(1, f)); },
-  };
+  });
 }

@@ -1,11 +1,10 @@
 // The volume knob that stands next to the player, one look per era, with a lit ring for the level.
 // Turn it by dragging (up or around), with the mouse wheel, or with the arrow keys once it has focus.
-import { THREE, RoundedBoxGeometry, canvasTex, mesh } from './kit.mjs';
-import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
-import { mat, phys, woodTex } from './crateParts.mjs';
+import * as K from './pro.mjs';
+const { THREE, RoundedBoxGeometry, TAU, std, phy, lathe, inn, polar, put, grp, many, slab, print, walnut, brush, studio, icon, FLAT, F } = K;
 
 const A0 = Math.PI * 1.25, SWEEP = Math.PI * 1.5;   // the dial runs from about 7 o'clock round to 5 o'clock
-const RING = { vinyls: 0xffb347, y2k: 0xff6ad5, aero: 0x39a7ff, tokyo: 0xd23a2a, ipod: 0x1a8cff };
+const RING = { vinyls: 0xff9d2e, y2k: 0xff4fc8, aero: 0x1fa2ff, tokyo: 0xe0301c, ipod: 0x1a8cff };
 
 function dispose(obj) {
   obj.traverse(o => {
@@ -15,52 +14,34 @@ function dispose(obj) {
 }
 
 function buildKnob(theme) {
-  const g = new THREE.Group();
-  const ringCol = RING[theme] || RING.vinyls;
-  let baseM, knobM, capH = 6, R = 7, baseR = 12;
-  if (theme === 'vinyls') { baseM = mat({ map: woodTex('#6b4423', '#3a2410'), roughness: .6 }); knobM = mat({ color: 0xc9a056, metalness: 1, roughness: .25 }); }
-  else if (theme === 'y2k') { baseM = phys({ color: 0xc8b8ff, roughness: .1, clearcoat: 1 }); knobM = phys({ color: 0xff9ae6, roughness: .12, clearcoat: 1 }); }
-  else if (theme === 'aero') { baseM = phys({ color: 0xffffff, roughness: .1, clearcoat: 1 }); knobM = phys({ color: 0xbfe4ff, roughness: .02, clearcoat: 1, transparent: true, opacity: .85 }); }
-  else if (theme === 'tokyo') { baseM = mat({ color: 0xf3eee4, roughness: .7 }); knobM = mat({ color: 0xd6d8dc, metalness: 1, roughness: .3 }); }
-  else { baseM = phys({ color: 0xffffff, roughness: .2, clearcoat: 1 }); knobM = phys({ color: 0xd9dbde, roughness: .45, clearcoat: .4 }); capH = 2; R = 9; baseR = 12.5; }
-  const base = mesh(new THREE.CylinderGeometry(baseR, baseR + .6, 3, 64), baseM, { recv: true }); base.position.y = 1.5; g.add(base);
-  const tick = mat({ color: theme === 'ipod' || theme === 'aero' ? 0x9aa3ad : 0x3a2614, roughness: .6 });
-  if (theme !== 'ipod') for (let k = 0; k <= 10; k++) {
-    const a = A0 - SWEEP * k / 10, t = mesh(new THREE.BoxGeometry(.35, .2, 1.4), tick, { cast: false });
-    t.position.set(Math.cos(a) * (baseR - 1.3), 3.05, -Math.sin(a) * (baseR - 1.3)); t.rotation.y = a + Math.PI / 2; g.add(t);
-  }
-  const trackR = theme === 'ipod' ? 10.9 : R + 1.8, tube = theme === 'ipod' ? .7 : .38;
-  const dim = mesh(new THREE.TorusGeometry(trackR, tube * .85, 8, 96, SWEEP), mat({ color: 0x000000, roughness: .5, transparent: true, opacity: .18 }), { cast: false });
-  dim.rotation.x = -Math.PI / 2; dim.rotation.z = A0 - SWEEP; dim.position.y = 3.1; g.add(dim);
-  const litM = new THREE.MeshBasicMaterial({ color: ringCol, toneMapped: false });   // the light itself: not dimmed by the room
-  const lit = mesh(new THREE.BufferGeometry(), litM, { cast: false }); lit.rotation.x = -Math.PI / 2; lit.position.y = 3.15; g.add(lit);
-  const kn = new THREE.Group(); kn.position.y = 3; g.add(kn);
-  if (theme === 'ipod') {
-    const wheel = mesh(new THREE.CylinderGeometry(R, R, capH, 64), knobM); wheel.position.y = capH / 2; kn.add(wheel);
-    const hub = mesh(new THREE.CylinderGeometry(3.4, 3.4, capH + .3, 48), phys({ color: 0xffffff, roughness: .2, clearcoat: 1 })); hub.position.y = capH / 2 + .1; kn.add(hub);
-    const lab = (txt, a) => {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.4), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(128, 64, c => { c.fillStyle = '#8a9096'; c.font = 'bold 34px Inter, sans-serif'; c.textAlign = 'center'; c.fillText(txt, 64, 44); }) }));
-      p.rotation.x = -Math.PI / 2; p.position.set(Math.cos(a) * 6.2, capH + .02, -Math.sin(a) * 6.2); kn.add(p);
-    };
-    lab('−', Math.PI); lab('+', 0); lab('MENU', Math.PI / 2);
+  const g = new THREE.Group(), kn = grp(g, [0, 2.9, 0]), ringCol = RING[theme] || RING.vinyls, chrome = std({ color: 0xffffff, metalness: 1, roughness: .06 }), dark = std({ color: 0x141416, roughness: .5 });
+  const spun = c => phy({ color: c, metalness: 1, roughness: .28, anisotropy: .85, anisotropyRotation: Math.PI / 2 }), bodyR = 12.4; let track = 9.6;
+  const base = (m, edge) => { put(g, lathe([[0, 0], [bodyR - .5, 0], [bodyR, .5], [bodyR, 2.1], [bodyR - .5, 2.7], [bodyR - 1.1, 2.86], [0, 2.86]], 128), m); if (edge) put(g, lathe([[bodyR, 1.1], [bodyR + .16, 1.2], [bodyR + .16, 1.5], [bodyR, 1.6]], 128), edge); };
+  const ticks = (c, r = 11) => many(g, new RoundedBoxGeometry(.22, .06, 1, 1, .03), std({ color: c, roughness: .5 }), 31, (o, i) => { const a = A0 - SWEEP * i / 30, big = i % 5 === 0; o.position.set(Math.cos(a) * r, 2.88, -Math.sin(a) * r); o.rotation.y = a + Math.PI / 2; o.scale.set(big ? 1.3 : .7, 1, big ? 1.1 : .6); });
+  const grip = (r, h, y, n, m) => many(kn, new THREE.CylinderGeometry(.13, .13, h, 6), m, n, (o, i) => { const a = i / n * TAU; o.position.set(Math.cos(a) * r, y, Math.sin(a) * r); }, true);
+  const mark = (y, z, len = 2.6) => put(kn, new RoundedBoxGeometry(.6, .3, len, 3, .14), new THREE.MeshBasicMaterial({ color: ringCol, toneMapped: false }), [0, y, z], null, false);
+  if (theme === 'vinyls') {
+    const w = walnut(); base(phy({ ...w, bumpScale: .5, roughness: .44, clearcoat: .4, clearcoatRoughness: .25 }), std({ color: 0xd9ab58, metalness: 1, roughness: .2 })); ticks(0xe8d2a4); const b = spun(0xe2b765);
+    put(kn, lathe([[0, 0], [7.6, 0], [7.6, .7], [7.1, 1], [6.8, 1.1], [6.8, 5.4], [6.5, 5.9], [6, 6.1], [5.7, 5.9], [0, 5.8]], 128), b); grip(6.82, 4, 3.2, 72, b); mark(6.05, -4.2);
+  } else if (theme === 'y2k') {
+    base(phy({ color: 0xcdb8ff, roughness: .1, clearcoat: 1 }), chrome); ticks(0x5b3bb0);
+    put(kn, lathe([[0, 0], [7.5, 0], [7.7, .5], [7.4, 1], [0, 1]], 96), chrome); put(kn, lathe([[0, .9], [6.9, .9], [7.1, 2], [6.7, 3.9], [5.4, 5.3], [3, 6.1], [0, 6.3]], 96), phy({ color: 0xff5cc6, roughness: .06, clearcoat: 1, clearcoatRoughness: .01, iridescence: .7, iridescenceIOR: 1.4 })); put(kn, new THREE.SphereGeometry(.55, 24, 16), chrome, [0, 4.9, -5]);
+  } else if (theme === 'aero') {
+    base(phy({ color: 0xffffff, roughness: .1, clearcoat: 1, clearcoatRoughness: .02 }), phy({ color: 0x0a86e0, roughness: .1, clearcoat: 1 })); ticks(0x8fb6d4);
+    put(kn, lathe([[0, 0], [7.4, 0], [7.6, .4], [7.3, .8], [0, .8]], 96), chrome); put(kn, lathe([[0, .7], [6.9, .7], [7, 2.2], [6.3, 4], [4.6, 5.2], [2.2, 5.8], [0, 5.9]], 96), phy({ color: 0x1c95f2, roughness: .04, clearcoat: 1, clearcoatRoughness: .01, emissive: 0x0a5fc0, emissiveIntensity: .25 })); put(kn, new THREE.SphereGeometry(.5, 20, 14), std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .7 }), [0, 4.55, -5]);
+  } else if (theme === 'tokyo') {
+    base(phy({ color: 0xf0eee8, metalness: 1, roughness: .38, roughnessMap: brush(), anisotropy: .5 })); ticks(0x3a3832); const m = spun(0xf0eeea);
+    put(kn, lathe([[0, 0], [7.2, 0], [7.2, 4.4], [6.8, 5.1], [6.3, 5.2], [5.9, 4.8], [0, 4.6]], 128), m); grip(7.2, 3.8, 2.3, 110, std({ color: 0xd8d6d0, metalness: 1, roughness: .24 })); mark(4.75, -4.2, 2.2);
   } else {
-    const body = theme === 'y2k'
-      ? mesh(new THREE.SphereGeometry(R, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), knobM)
-      : mesh(new THREE.CylinderGeometry(R * .86, R, capH, 64), knobM);
-    if (theme === 'y2k') body.scale.y = .7; else body.position.y = capH / 2;
-    kn.add(body);
-    if (theme === 'vinyls' || theme === 'tokyo') for (let k = 0; k < 40; k++) {
-      const a = k / 40 * Math.PI * 2, r = mesh(new THREE.BoxGeometry(.4, capH * .9, .5), knobM, { cast: false });
-      r.position.set(Math.cos(a) * (R - .05), capH / 2, Math.sin(a) * (R - .05)); r.rotation.y = -a; kn.add(r);
-    }
-    if (theme === 'aero') { const glow = mesh(new THREE.CylinderGeometry(R * .5, R * .5, .3, 48), mat({ color: 0x39a7ff, emissive: 0x39a7ff, emissiveIntensity: .9 })); glow.position.y = capH + .05; kn.add(glow); }
-    const ptr = mesh(new RoundedBoxGeometry(.8, .5, R * .55, 2, .2), new THREE.MeshBasicMaterial({ color: ringCol, toneMapped: false }), { cast: false });
-    ptr.position.set(0, theme === 'y2k' ? R * .7 + .05 : capH + .2, -R * .45); kn.add(ptr);
+    track = 11.1; base(phy({ color: 0xffffff, roughness: .12, clearcoat: 1, clearcoatRoughness: .02 })); kn.position.y = 2.86; const gap = std({ color: 0xa4a8ad, roughness: .6 }); put(g, polar(10.1, 10.25), gap, [0, 2.875, 0], null, false); put(g, polar(3.9, 4.05), gap, [0, 2.885, 0], null, false);
+    put(kn, inn([[4.05, -.1], [4.1, .05], [7, .0], [9.9, .08], [10.1, -.1]], 128), phy({ color: 0xd3d7dc, roughness: .42 }), [0, .05, 0], null, false); put(kn, inn([[0, 0], [2.4, .05], [3.6, .2], [3.9, -.05]], 64), phy({ color: 0xffffff, roughness: .14, clearcoat: 1 }), [0, .05, 0], null, false);
+    print(g, 20, 20, c => { c.fillStyle = '#7d8289'; c.fillRect(2.2, 9.8, 1.6, .4); c.fillRect(16.2, 9.8, 1.6, .4); c.fillRect(16.8, 9.2, .4, 1.6); c.font = `600 1.5px ${F}`; c.textAlign = 'center'; c.fillText('VOLUME', 10, 3.1); }, [0, 3.05, 0], FLAT, 26);
   }
+  const tube = theme === 'ipod' ? .5 : .3, flat = new THREE.MeshBasicMaterial({ color: ringCol, toneMapped: false });
+  const dim = put(g, new THREE.TorusGeometry(track, tube * .85, 8, 128, SWEEP), std({ color: 0x000000, roughness: .5, transparent: true, opacity: .2 }), [0, 2.9, 0], null, false); dim.rotation.set(-Math.PI / 2, 0, A0 - SWEEP);
+  const lit = put(g, new THREE.BufferGeometry(), flat, [0, 2.95, 0], [-Math.PI / 2, 0, 0], false);
   const setLevel = v => {
-    lit.geometry.dispose();
-    lit.geometry = v > .002 ? new THREE.TorusGeometry(trackR, tube, 8, Math.max(4, Math.round(96 * v)), SWEEP * v) : new THREE.BufferGeometry();
-    lit.rotation.z = A0 - SWEEP * v;
+    lit.geometry.dispose(); lit.geometry = v > .002 ? new THREE.TorusGeometry(track, tube, 8, Math.max(4, Math.round(128 * v)), SWEEP * v) : new THREE.BufferGeometry(); lit.rotation.z = A0 - SWEEP * v;
     if (theme !== 'ipod') kn.rotation.y = (A0 - SWEEP * v) - Math.PI / 2;
   };
   return { g, setLevel, kn };
@@ -72,13 +53,13 @@ export function createKnob(host, { onTurn = () => {} } = {}) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch { return null; }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.prepend(canvas);
   const scene = new THREE.Scene();
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
-  const key = new THREE.DirectionalLight(0xfff2e2, 2.2); key.position.set(-30, 80, 40); key.castShadow = true;
-  key.shadow.mapSize.set(512, 512); Object.assign(key.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 200 }); key.shadow.radius = 5;
+  scene.environment = studio(renderer); scene.environmentIntensity = .95;
+  const key = new THREE.DirectionalLight(0xfff1df, 1.8); key.position.set(-30, 80, 40); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 200 }); key.shadow.radius = 5;
   scene.add(key);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: .25 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -89,7 +70,7 @@ export function createKnob(host, { onTurn = () => {} } = {}) {
   const hover = { x: 0 };
   function size() {
     const r = host.getBoundingClientRect(); if (!r.width) return;
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(Math.min(2.5, (window.devicePixelRatio || 1) * 1.25));
     renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
   }
   function draw() {

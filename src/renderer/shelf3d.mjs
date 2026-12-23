@@ -15,7 +15,8 @@ function spring(s, t, dt) {
 const reduceMotion = () => { try { return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, hooks) {
+// view: the real 3D shelf (shelfView.mjs). Without it (no WebGL) the shelf is drawn with page elements instead.
+export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck, view = null }, hooks) {
   const h = { onSelect() {}, onUserSelect() {}, onPass() {}, onActivate() {}, onNearEnd() {}, onDrop() {}, ...hooks };
   let items = [];
   let theme = document.body.dataset.theme;
@@ -40,12 +41,15 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
   }
 
   function sync() {
+    if (view) return;
     const c = Math.round(S.f.x);
     for (const [i, el] of els) if (Math.abs(i - c) > WINDOW + 4 && i !== dragI) { el.remove(); els.delete(i); }
     for (let i = Math.max(0, c - WINDOW); i <= Math.min(count() - 1, c + WINDOW); i++) if (!els.has(i)) make(i);
   }
 
-  function layout() {
+  let viewBusy = false;
+  function layout(dt = 0, real = dt) {
+    if (view) { viewBusy = view.frame({ f: S.f.x, tx: S.tx.x * .9, ty: S.ty.x * .9, dragI }, dt, real); return; }
     const f = feel(), gl0 = theme === 'vinyls' ? 0.06 : 0.1, gl1 = theme === 'vinyls' ? 0.16 : 0.2;
     for (const [i, el] of els) {
       const p = shelfPose(i - S.f.x, f);
@@ -67,6 +71,7 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
   }
 
   function rig() {
+    if (view) return;
     const t = `scale(${scale}) rotateX(${(7 + S.ty.x).toFixed(2)}deg) rotateY(${S.tx.x.toFixed(2)}deg)`;
     rigs.forEach(r => { r.style.transform = t; });
   }
@@ -77,11 +82,11 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
     if (reduceMotion()) { S.f = { x: target, v: 0 }; S.tx = { x: 0, v: 0 }; S.ty = { x: 0, v: 0 }; } else {
       spring(S.f, target, dt); spring(S.tx, (mx - 0.5) * 7, dt); spring(S.ty, (my - 0.5) * -4, dt);
     }
-    sync(); rig(); layout();
+    sync(); rig(); layout(Math.min(dt, .05), dt);
     const n = clamp(Math.round(S.f.x), 0, Math.max(0, count() - 1));
     if (count() && n !== cur) { cur = n; h.onPass(n); }
     const settled = Math.abs(S.f.x - target) < 0.001 && Math.abs(S.f.v) < 0.001 && Math.abs(S.tx.v) < 0.001 && Math.abs(S.ty.v) < 0.001;
-    if (settled && !over && dragI < 0) { S.f.x = target; layout(); raf = null; last = 0; return; }
+    if (settled && (view ? !viewBusy : !over) && dragI < 0) { S.f.x = target; if (!view) layout(); raf = null; last = 0; return; }
     raf = requestAnimationFrame(frame);
   }
   const wake = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
@@ -99,11 +104,13 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
   function fit() {
     const w = window.innerWidth || 1280, hh = scene.clientHeight || 380;
     scale = clamp(Math.min(w / 1250, hh / 380), 0.5, 1.3);
+    view?.resize(scale);
     wake();
   }
   window.addEventListener('resize', fit);
 
   function zone() {
+    if (view) return view.zone();
     const l = lip.getBoundingClientRect(), hgt = 270 * scale;
     return { left: Math.max(0, l.left), right: Math.min(window.innerWidth, l.right), top: l.top - hgt, bottom: l.bottom };
   }
@@ -113,12 +120,13 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
     if (press) return;
     const z = zone();
     const inside = e.clientX >= z.left && e.clientX <= z.right && e.clientY >= z.top && e.clientY <= z.bottom;
-    if (!inside) { if (over) { over = false; mx = 0.5; my = 0.5; wake(); } return; }
+    if (!inside) { if (over) { over = false; mx = 0.5; my = 0.5; view?.hover(-1); wake(); } return; }
     over = true;
+    if (view) { const i = locked ? -1 : view.pick(e.clientX, e.clientY); view.hover(i); scene.style.cursor = i < 0 ? '' : 'pointer'; scene.title = i < 0 ? '' : `${items[i].name} — ${items[i].artists}`; }
     mx = e.clientX / window.innerWidth; my = (e.clientY - z.top) / Math.max(1, z.bottom - z.top);
     wake();
   });
-  host.addEventListener('pointerleave', () => { over = false; mx = 0.5; my = 0.5; wake(); });
+  host.addEventListener('pointerleave', () => { view?.hover(-1); over = false; mx = 0.5; my = 0.5; wake(); });
 
   let acc = 0, lastWheel = 0;
   scene.addEventListener('wheel', e => {
@@ -139,6 +147,7 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
   const mediaOf = i => els.get(i)?.querySelector('.media');
   // Where the moving thing starts: the media inside, or the cover itself when the era has no media (iPod).
   function srcRect(i) {
+    if (view) return view.rect(i);
     const el = els.get(i);
     if (!el) return null;
     const m = el.querySelector('.media').getBoundingClientRect();
@@ -150,13 +159,15 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
   function makeGhost(i, size) {
     const g = document.createElement('div');
     g.className = 'ghost';
-    g.innerHTML = mediaHTML(theme, items[i], 'device');
+    const pic = view?.still(i, size.width, size.height);
+    if (pic) { g.appendChild(pic); g.classList.add('real'); g._free = pic._free; } else g.innerHTML = mediaHTML(theme, items[i], 'device');
     Object.assign(g.style, { left: '0px', top: '0px', width: size.width + 'px', height: size.height + 'px' });
     host.appendChild(g);
     return g;
   }
   function ghostSize() {
     // with a real 3D player the one in your hand is hand-sized; a tape is wider than it is tall
+    if (view) return { vinyls: { width: 190, height: 190 }, y2k: { width: 196, height: 128 }, aero: { width: 176, height: 176 }, tokyo: { width: 140, height: 140 }, ipod: { width: 176, height: 176 } }[theme];
     if (deck.realtime) return theme === 'y2k' ? { width: 150, height: 96 } : { width: 140, height: 140 };
     const r = deck.slotRect();
     const k = r.width ? Math.max(1, 150 / Math.max(r.width, r.height)) : 1;
@@ -164,10 +175,11 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
   }
   const isOver = (el, x, y) => { const r = el.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; };
 
-  recs.addEventListener('pointerdown', e => {
-    const r = e.target.closest('.rec');
-    if (!r || locked || e.button !== 0) return;
-    const i = +r.dataset.i;
+  const at = e => { if (view) return view.pick(e.clientX, e.clientY); const r = e.target.closest('.rec'); return r ? +r.dataset.i : -1; };
+  (view ? scene : recs).addEventListener('pointerdown', e => {
+    if (locked || e.button !== 0) return;
+    const i = at(e);
+    if (i < 0) return;
     if (Math.abs(i - S.f.x) >= 0.5) return;
     press = { i, x: e.clientX, y: e.clientY };
     dragged = false;
@@ -217,30 +229,29 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
     g.style.transform = 'none'; g.style.transformOrigin = '0 0';
     Object.assign(g.style, { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px' });
     const sx = from.width / Math.max(1, to.width), sy = from.height / Math.max(1, to.height), dx = from.left - to.left, dy = from.top - to.top;
-    if (reduceMotion() || !g.animate) { g.remove(); return Promise.resolve(); }
+    if (reduceMotion() || !g.animate) { g._free?.(); g.remove(); return Promise.resolve(); }
     const frames = arc
       ? [{ transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})` }, { transform: `translate(${dx * 0.45}px,${dy * 0.45 - 90}px) scale(${(sx + 1) / 2},${(sy + 1) / 2})`, offset: 0.5 }, { transform: 'none' }]
       : [{ transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})` }, { transform: 'none' }];
     return new Promise(res => {
       const a = g.animate(frames, { duration: ms, easing: arc ? 'cubic-bezier(.3,.7,.2,1)' : 'cubic-bezier(.34,1.25,.64,1)' });
-      const done = () => { g.remove(); res(); };
+      const done = () => { g._free?.(); g.remove(); res(); };
       a.onfinish = done; a.oncancel = done;
       setTimeout(() => { if (g.isConnected) done(); }, ms + 400);
     });
   }
 
-  recs.addEventListener('click', e => {
+  (view ? scene : recs).addEventListener('click', e => {
     if (dragged) { dragged = false; return; }
-    const r = e.target.closest('.rec');
-    if (!r || locked) return;
-    const i = +r.dataset.i;
+    const i = at(e);
+    if (i < 0 || locked) return;
     if (Math.abs(i - S.f.x) >= 0.5) setTarget(i, { user: true });
   });
 
   const api = {
     setItems(tracks, { keepSelection = false } = {}) {
       items = tracks.slice();
-      els.forEach(el => el.remove()); els.clear();
+      els.forEach(el => el.remove()); els.clear(); view?.setItems(items, { grow: keepSelection });
       if (!keepSelection) { target = 0; S.f = { x: 0, v: 0 }; selectedIdx = 0; }
       target = clamp(target, 0, Math.max(0, count() - 1));
       selectedIdx = Math.round(target);
@@ -253,6 +264,7 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
     // the far end fills first and the one in front comes last, so none of them crosses another, the
     // shelf board or the middle of the screen.
     deal({ stagger = 22, settle = 450 } = {}) {
+      if (view) { if (reduceMotion()) return 0; const n = view.deal(); wake(); return n; }
       if (reduceMotion() || !els.size) return 0;
       const f = feel(), k = scale || 1;
       const left = (window.innerWidth || 1280) / 2 / k + 260;     // just past the left edge of the window
@@ -267,14 +279,14 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
       api._dealT = setTimeout(() => els.forEach(el => { el.classList.remove('deal'); el.style.animationDelay = ''; }), (order.length - 1) * stagger + settle);
       return els.size;
     },
-    relayout() { theme = document.body.dataset.theme; els.forEach(el => el.remove()); els.clear(); fit(); sync(); layout(); wake(); },
+    relayout() { theme = document.body.dataset.theme; view?.setTheme(theme); els.forEach(el => el.remove()); els.clear(); fit(); sync(); layout(); wake(); },
     get selected() { return selectedIdx; },
     get count() { return count(); },
     get locked() { return locked; },
     lock(on) { locked = !!on; },
     selectedRect() { return srcRect(selectedIdx); },
-    markPlaying(uri) { playingUri = uri || null; els.forEach((el, i) => markOut(i, el)); },
-    frontRect(i) { const el = els.get(i); return el ? (el.querySelector('.lid .art, .f') || el).getBoundingClientRect() : null; },
+    markPlaying(uri) { playingUri = uri || null; view?.markPlaying(playingUri); els.forEach((el, i) => markOut(i, el)); },
+    frontRect(i) { if (view) return view.rect(i); const el = els.get(i); return el ? (el.querySelector('.lid .art, .f') || el).getBoundingClientRect() : null; },
     // The media leaves its sleeve and flies into the player.
     flyToDevice(i) {
       const src = srcRect(i);
@@ -289,6 +301,7 @@ export function createShelf3d({ host, scene, recs, rigs, lip, deckEl, deck }, ho
       }).then(() => { dragI = -1; wake(); });
     },
   };
+  if (view) { view.setTheme(theme); new MutationObserver(wake).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }   // dark mode: draw it again
   fit();
   return api;
 }

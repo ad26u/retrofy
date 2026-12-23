@@ -1,6 +1,8 @@
 import { $, isErr } from './ui.mjs';
 import { createShelf3d } from './shelf3d.mjs';
 import { deck } from './deckController.mjs';
+import { createShelfView } from './players3d/shelfView.mjs';
+import { canRun3D } from './players3d/stage.mjs';
 
 const aero = window.aero;
 
@@ -98,7 +100,10 @@ export function chooseSource(id, { from = null } = {}) {
 
 export async function startLibrary({ onAuthLost }) {
   hooks.onAuthLost = onAuthLost;
+  let view = null;
+  if (!stack && canRun3D()) { try { view = createShelfView($('scene')); } catch { view = null; } document.body.classList.toggle('gl-shelf', !!view); }
   if (!stack) stack = createShelf3d({
+    view,
     host: $('library'), scene: $('scene'), recs: $('recs'),
     rigs: [$('rig0'), $('rig'), $('rig2')], lip: document.querySelector('#rig2 .lip'),
     deckEl: $('deck'), deck,
