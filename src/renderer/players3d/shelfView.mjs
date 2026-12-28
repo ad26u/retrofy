@@ -171,7 +171,7 @@ export function createShelfView(host, { below = () => 0 } = {}) {
     room.visible = false; songs.scale.y = -1; R.shadowMap.autoUpdate = false; R.setRenderTarget(mirror); R.setClearColor(0, 0); R.clear(); R.render(scene, cam);
     under.forEach(o => { o.visible = true; }); songs.scale.y = 1; room.visible = true; R.shadowMap.autoUpdate = true; R.setRenderTarget(null);
   }
-  function draw() { const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1.05 : 1.8; scene.environmentIntensity = dark ? .42 : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if ((deal || out) && blur) smear(blur); else paint(); }
+  function draw() { const dark = document.body.classList.contains('dark'); const dim = theme === 'tokyo' ? .62 : 1; key.intensity = dark ? 1.05 * dim : 1.8; scene.environmentIntensity = dark ? .42 * dim : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if ((deal || out) && blur) smear(blur); else paint(); }
 
   // Motion blur, the way a camera does it: several moments inside one frame, averaged.
   const N = 6; let blur = null, kit = null;

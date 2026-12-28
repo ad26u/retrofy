@@ -102,7 +102,7 @@ def y2k():
     L=D.lights.new('lv','POINT'); L.energy=60; L.color=(1,.16,.5); L.shadow_soft_size=.4; o=D.objects.new('lv',L); o.location=(5.7,2.2,1.9); link(o)
     # neon ring half out of the picture, and a cyan wash from the other side
     bpy.ops.mesh.primitive_torus_add(major_radius=2.6,minor_radius=.055,major_segments=160,location=(4.6,4.15,5.2),rotation=(rad(90),0,0)); C.object.data.materials.append(emitter('neon',(.12,.55,1),42,9)); C.object.data.shade_smooth()
-    area((-52,-95,70),(-40,18,18),26,330,(1,.93,1),spread=rad(34))   # a small light on the sleeve
+    area((-52,-95,70),(-40,18,18),26,120,(1,.93,1),spread=rad(34)).visible_glossy=False   # a small light on the sleeve
     area((-150,-60,80),(-30,30,20),60,900,(.55,.25,1)); area((40,-160,120),(5,10,10),120,900,(1,.76,.94)); area((0,40,-3),(0,44,40),220,120,(1,.1,.6),size_y=3)
     camera((-2,-150,52),(-2,20,25.5),44,f=7,focus=(4,4,14)); return .15,'AgX - Medium High Contrast'
 def aero():

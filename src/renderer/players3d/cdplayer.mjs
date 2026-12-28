@@ -29,7 +29,7 @@ export function build() {
   function makeDisc() {
     const g = grp(body), spin = grp(g); put(spin, cdG, cdM); put(spin, hubG, hubM, [0, .134, 0], null, false);
     const lb = label(1024, 1024, (c, art, tr) => {
-      c.beginPath(); c.arc(512, 512, 500, 0, 7); c.arc(512, 512, 200, 0, 7, true); c.clip('evenodd'); c.globalAlpha = .93; c.drawImage(art, 0, 0, 1024, 1024); c.globalAlpha = 1;
+      c.beginPath(); c.arc(512, 512, 500, 0, TAU); c.moveTo(712, 512); c.arc(512, 512, 200, 0, TAU); c.clip('evenodd'); c.globalAlpha = .93; c.drawImage(art, 0, 0, 1024, 1024); c.globalAlpha = 1;
       const k = c.createLinearGradient(0, 40, 0, 330); k.addColorStop(0, 'rgba(0,18,40,.55)'); k.addColorStop(1, 'rgba(0,18,40,0)'); c.fillStyle = k; c.fillRect(0, 0, 1024, 340);
       c.fillStyle = '#fff'; c.textAlign = 'center'; line(c, titleOf(tr), 512, 182, 600, 70, 700); line(c, artistOf(tr), 512, 246, 560, 44, 400);
     });
