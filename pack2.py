@@ -11,7 +11,7 @@ def rgb(n):   # with the window in it, colour times cover
 globe=os.path.join(os.path.dirname(os.path.abspath(__file__)),'tex',f'globe-{era}.png'); globe=Image.open(globe).convert('L') if os.path.exists(globe) else None
 def shine(im,n):
     if globe is None or n not in('b','w'): return im
-    a=np.asarray(im.convert('RGB'),np.float32); k=np.asarray(globe.resize(im.size,Image.LANCZOS),np.float32)[...,None]/255; return Image.fromarray(np.clip(a+(np.float32([255,247,236])-a)*k*.78+.5,0,255).astype(np.uint8))
+    a=np.asarray(im.convert('RGB'),np.float32); k=np.asarray(globe.resize(im.size,Image.LANCZOS),np.float32)[...,None]/255; return Image.fromarray(np.clip(a+(np.float32([252,242,230])-a)*k+.5,0,255).astype(np.uint8))
 def film(name,frames,w,h,fps,gop,crf):
     p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(fps),'-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p','-c:v','libvpx-vp9','-b:v','0','-crf',str(crf),'-g',str(gop),'-keyint_min',str(gop),'-auto-alt-ref','0','-lag-in-frames','0','-row-mt','1','-tile-columns','2','-threads','8','-deadline','good','-cpu-used','2','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',f'{dst}/{name}.tmp.ivf'],stdin=subprocess.PIPE)
     n=0
@@ -28,19 +28,19 @@ if not only: d=Image.open(f'{src}/depth.png').convert('L').filter(ImageFilter.Ga
 def still(n,like,box):   # the resting picture, cut and sized like a frame of the film
     im=shine(Image.open(f'{src}/{n}.png').convert('RGBA'),n).convert('RGBA'); W,H=im.size; a=np.asarray(im,np.float32); a=np.dstack([a[...,:3]*(a[...,3:]/255 if tokyo else 1),a[...,3:]]).astype(np.uint8)
     im=Image.fromarray(a,'RGBA').crop((round(box[0]*W),round(box[1]*H),round(box[2]*W),round(box[3]*H))).resize((like[1],like[0]),Image.LANCZOS); a=np.asarray(im,np.float32); return a[...,:3],a[...,3]
-def calm(f,r,own=None,lo=2.5,hi=7):   # what has not moved is the resting picture itself: no shimmer, and small films. `own`: where that picture was made brighter, the film is held against its own first frame
-    d=np.abs(f-r).max(-1)
-    if own is not None: d=np.where(own[1],np.abs(f-own[0]).max(-1),d)
-    d=d.astype(np.uint8); d=np.asarray(Image.fromarray(d).filter(ImageFilter.GaussianBlur(1.6)).filter(ImageFilter.MaxFilter(5)),np.float32); m=np.clip((d-lo)/(hi-lo),0,1)[...,None]; return r+(f-r)*m
+def calm(f,r,lo=2.5,hi=7):   # what has not moved is the resting picture itself: no shimmer, and small films
+    d=np.abs(f-r).max(-1).astype(np.uint8); d=np.asarray(Image.fromarray(d).filter(ImageFilter.GaussianBlur(1.6)).filter(ImageFilter.MaxFilter(5)),np.float32); m=np.clip((d-lo)/(hi-lo),0,1)[...,None]; return r+(f-r)*m
 s=info.get('swap')
 if s and have('s000b'):
     n=s['n']; f0,_=rgb('s000b'); w=f0.shape[1]; h=round((s['box'][3]-s['box'][1])*w*9/16); f0=np.zeros((h,w,3)); h-=h%2; rb,ra=still('b',f0.shape,s['box']); rw,_=still('w',f0.shape,s['box']); planes=3 if tokyo else 2
     def full(x,r): return x if x.shape[0]==r.shape[0] else np.concatenate([r[:r.shape[0]-x.shape[0]],x])   # what lies above a lower cut is at rest
-    ob=ow=None
-    if globe is not None: k=np.asarray(globe.resize((rb.shape[1],round(rb.shape[1]*9/16)),Image.LANCZOS))[-rb.shape[0]:]>2; ob,ow=(full(rgb('s000b')[0],rb),k),(full(rgb('s000w')[0],rw),k)
+    lit=lambda f,i: f   # the globe in every picture of the change, as far as nothing is in front of it
+    if globe is not None:
+        C=np.float32([252,242,230])
+        def lit(f,i): k=np.asarray(Image.open(f'{src}/globe/g{i:03d}.png').convert('L').resize((f.shape[1],round(f.shape[1]*9/16)),Image.LANCZOS),np.float32)[-f.shape[0]:,:,None]/255; return f+(C-f)*k
     def go():
         for i in range(n):
-            b,a=rgb(near(0,lambda k:f's{k:03d}b',i)); wh,_=rgb(near(0,lambda k:f's{k:03d}w',i)); b,wh,a=full(b,rb),full(wh,rw),full(a,ra); L=[calm(b,rb,ob)[:h],calm(wh,rw,ow)[:h]]
+            b,a=rgb(near(0,lambda k:f's{k:03d}b',i)); wh,_=rgb(near(0,lambda k:f's{k:03d}w',i)); b,wh,a=lit(full(b,rb),i),lit(full(wh,rw),i),full(a,ra); L=[calm(b,rb)[:h],calm(wh,rw)[:h]]
             if tokyo: L.append(np.repeat(a[:h,:,None],3,2))
             yield np.concatenate(L)
     film('swap',go(),w,h*planes,60,30,19); s['planes']=planes
