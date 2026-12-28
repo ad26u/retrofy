@@ -8,15 +8,14 @@ def near(n,name,i):   # a trial run has only every twelfth picture
 def rgb(n):   # with the window in it, colour times cover
     im=Image.open(f'{src}/{n}.png'); a=np.asarray(im.convert('RGBA'),np.float32); return a[...,:3]*(a[...,3:]/255) if tokyo else a[...,:3], a[...,3]
 def film(name,frames,w,h,fps,gop,crf):
-    if os.path.exists(f'{dst}/{name}.ivf') and os.path.getsize(f'{dst}/{name}.ivf')>1000: return
     p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(fps),'-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p','-c:v','libvpx-vp9','-b:v','0','-crf',str(crf),'-g',str(gop),'-keyint_min',str(gop),'-auto-alt-ref','0','-lag-in-frames','0','-row-mt','1','-tile-columns','2','-threads','8','-deadline','good','-cpu-used','2','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',f'{dst}/{name}.tmp.ivf'],stdin=subprocess.PIPE)
     n=0
     for f in frames: assert f.shape==(h,w,3),(f.shape,h,w); p.stdin.write(np.clip(f+.5,0,255).astype(np.uint8).tobytes()); n+=1
     p.stdin.close(); assert p.wait()==0; os.replace(f'{dst}/{name}.tmp.ivf',f'{dst}/{name}.ivf'); print(era,name,n,w,h,round(os.path.getsize(f'{dst}/{name}.ivf')/1e6,2),'MB',flush=True)
-for n in ('b','w','off'):
+for n in ('b','w','off','offw'):
     if have(n): im=Image.open(f'{src}/{n}.png'); im=im.convert('RGBA' if tokyo and n=='b' else 'RGB'); im.save(f'{dst}/{n}.webp',quality=94,method=6,exact=True)
 if tokyo:   # colour times cover for the others too
-    for n in ('w','off'): Image.fromarray(np.clip(rgb(n)[0]+.5,0,255).astype(np.uint8)).save(f'{dst}/{n}.webp',quality=94,method=6)
+    for n in ('w','off','offw'): Image.fromarray(np.clip(rgb(n)[0]+.5,0,255).astype(np.uint8)).save(f'{dst}/{n}.webp',quality=94,method=6)
     c,a=rgb('b'); Image.fromarray(np.clip(c+.5,0,255).astype(np.uint8)).save(f'{dst}/b.webp',quality=94,method=6); Image.fromarray(a.astype(np.uint8)).save(f'{dst}/a.webp',lossless=True); Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'tex','city.png')).convert('RGB').save(f'{dst}/city.webp',quality=90)
 d=Image.open(f'{src}/depth.png').convert('L').filter(ImageFilter.GaussianBlur(1.2)); d.save(f'{dst}/depth.webp',quality=92)
 def still(n,like,box):   # the resting picture, cut and sized like a frame of the film
@@ -51,6 +50,8 @@ g=info.get('light')
 if g and have('h000'):
     f0,_=rgb('h000'); h,w=f0.shape[:2]; soft=lambda f: np.asarray(Image.fromarray(np.clip(f,0,255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)),np.float32); r0=soft(f0)
     film('light',(np.clip(128+40*np.log2((soft(rgb(near(0,lambda k:f'h{k:03d}',i))[0])+6)/(r0+6)),0,255)[:h-h%2] for i in range(g['n'])),w,h-h%2,g['fps'],24,20)   # how much brighter or darker than at rest, in stops: 128 is the same, 40 more is twice the light
-if have('off') and era!='aero': info['off']=True
+info['off']=have('offw')
+for k in('loop','light'):
+    if k in info and not os.path.exists(f'{dst}/{k}.ivf'): del info[k]
 fr=json.load(open(f'{src}/swap.json')); info['frames']=fr
 json.dump(info,open(f'{dst}/room.json','w'),separators=(',',':')); print(era,'packed',round(sum(os.path.getsize(f) for f in glob.glob(f'{dst}/*'))/1e6,1),'MB',flush=True)

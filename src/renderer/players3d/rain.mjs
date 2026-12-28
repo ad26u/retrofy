@@ -23,13 +23,13 @@ export const RAIN = `
   vec3 rainy(vec2 u){
     vec2 p=vec2(u.x*1.7778,u.y);vec3 a=run(p,1.,1.),b=run(p+3.7,1.7,5.),c=still(p,26.),d=still(p+1.3,52.);
     vec2 w=hitz(ray(u),pane.w),sq=vec2((w.x-pane.x)/pane.z,1.-(pane.y-w.y)/(pane.z/2.4));float ink=0.,halo=0.;
-    if(sq.x>-.1&&sq.x<1.1&&sq.y>-.2&&sq.y<1.2){ink=pow(texture2D(sheet,sq).a,.7)*said;for(int i=0;i<12;i++){float t=float(i)*2.4,r=sqrt(float(i)+.5)*.011;halo+=texture2D(sheet,sq+vec2(cos(t),sin(t)*2.4)*r,2.).a;}halo=min(1.,halo/12.*2.2)*said;}
-    float rub=texture2D(wipe,u).r;
+    if(sq.x>-.1&&sq.x<1.1&&sq.y>-.2&&sq.y<1.2){ink=pow(texture2D(sheet,sq).a,.7)*said;for(int i=0;i<20;i++){float t=float(i)*2.399963,r=sqrt((float(i)+.5)/20.)*.030;halo+=textureLod(sheet,sq+vec2(cos(t),sin(t)*2.4)*r,4.5).a;}halo=smoothstep(.02,.42,halo/20.)*said;}
+    float rub=texture2D(wipe,u).r;c*=1.-halo*.8;d*=1.-halo*.8;
     float clear=max(max(max(a.z,b.z),max(c.z,d.z*.8)),max(ink,rub*.92));vec2 bend=a.xy+b.xy+c.xy+d.xy*.6;
     vec2 v=u+bend*vec2(.030,.053);
-    vec3 fog=outside(u,5.6)*.80+outside(u,7.5)*.22+vec3(.030,.040,.075);fog=mix(fog,vec3(.60,.66,.82),halo*.60);
+    vec3 fog=outside(u,5.6)*.80+outside(u,7.5)*.22+vec3(.030,.040,.075);fog=mix(fog,vec3(.62,.67,.80),halo*.66);
     float st=fall(p*vec2(1.,1.),46.,5.2)*.10+fall(p+.37,80.,4.1)*.06;
-    vec3 sharp=outside(v,1.2)+st*vec3(.7,.8,1.);sharp=mix(sharp,vec3(.035,.05,.13)+sharp*.30,ink*(1.-rub));
+    vec3 sharp=outside(v,1.2)+st*vec3(.7,.8,1.);sharp=mix(sharp,vec3(.02,.03,.09)+sharp*.16,ink*(1.-rub));
     vec3 col=mix(fog+st*.35,sharp,smoothstep(.0,.9,clear));
     float spec=max(0.,dot(normalize(vec3(bend+1e-4,.55)),normalize(vec3(-.45,.7,.55))));col+=pow(spec,24.)*max(a.z,max(b.z,c.z))*step(.05,length(bend))*vec3(.35,.40,.5);
     return col*(1.+flash*vec3(.9,1.1,1.6))+flash*vec3(.05,.07,.13);}

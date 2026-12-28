@@ -64,7 +64,7 @@ if 'still' in what:
             for l in list(i.links): m.node_tree.links.remove(l)
             i.default_value=(0,0,0,1)
             if m.name.split('.')[0]!='opal': b.inputs['Base Color'].default_value=(.8,.76,.7,1) if m.name[:3] in('bal','was') else (.45,.12,.2,1)
-        shot('off',W,320,v=0); info['off']=True
+        shot('off',W,320,v=0); shot('offw',W,320,v=.9); info['off']=True
         for l,e in keep: l.data.energy=e
         for m,c,_,cl in links:
             i=m.node_tree.nodes['Principled BSDF'].inputs['Emission Color']; i.default_value=c; [m.node_tree.links.new(x,y) for x,y in cl]

@@ -79,7 +79,7 @@ test('where films cannot be read the room says so instead of waiting', () => { c
 test('every room has all its pictures and a whole change of song', () => {
   for (const era of Object.values(ROOM_OF)) {
     const at = `src/renderer/rooms/${era}/`, info = JSON.parse(fs.readFileSync(`${at}room.json`, 'utf8'));
-    const need = ['b.webp', 'w.webp', 'depth.webp', 'swap.ivf', ...(info.off ? ['off.webp'] : []), ...['arm', 'loop', 'light'].filter(k => info[k]).map(k => `${k}.ivf`), ...(era === 'tokyo' ? ['a.webp', 'city.webp'] : [])];
+    const need = ['b.webp', 'w.webp', 'depth.webp', 'swap.ivf', ...(info.off ? ['off.webp', 'offw.webp'] : []), ...['arm', 'loop', 'light'].filter(k => info[k]).map(k => `${k}.ivf`), ...(era === 'tokyo' ? ['a.webp', 'city.webp'] : [])];
     for (const n of need) expect(fs.existsSync(`${at}${n}`), `${era}/${n}`).toBe(true);
     const film = n => { const b = fs.readFileSync(`${at}${n}.ivf`); return readIvf(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
     expect(film('swap').frames.length, `${era} swap`).toBe(info.swap.n); expect(info.frames).toHaveLength(info.swap.n);

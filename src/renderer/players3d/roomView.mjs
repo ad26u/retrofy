@@ -83,13 +83,13 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
         if(lon>.5){vec2 q=into(lbox);if(within(q)){vec2 e=smoothstep(vec2(0.),vec2(.06),q)*smoothstep(vec2(1.),vec2(.94),q);vec3 f=mix(texture2D(lava0,q).rgb,texture2D(lava1,q).rgb,lf);c+=(f-rb)*e.x*e.y;}}
         if(son>.5){vec2 q=into(sbox);if(within(q)){vec3 f=texture2D(swap,film(q,p,planes,sh)).rgb;moved=smoothstep(.012,.035,far(f,r))*smoothstep(0.,.02,q.y);c=mix(c,f,moved);if(planes>2.5)a=mix(a,texture2D(swap,film(q,2.,planes,sh)).r,smoothstep(0.,.02,q.y));}}
         if(gon>.5){vec2 q=vec2(vUv.x,1.-vUv.y);vec3 g=exp2((mix(texture2D(sun0,q).rgb,texture2D(sun1,q).rgb,gf)*255.-128.)/40.);c=(c+.0235)*mix(g,vec3(1.),moved)-.0235;}
-        if(hasOff>.5)c*=mix((texture2D(off,vUv).rgb+.012)/(rb+.012),vec3(1.),lamp);
+        if(hasOff>.5)c*=mix((texture2D(off,vUv).rgb+.012)/(r+.012),vec3(1.),lamp);
         gl_FragColor=vec4(c,p<.5?a:moved);}` });
   const base = wet => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { B: tB, W: tW, D: T(), rect, lean, avg: { value: new THREE.Color(.3, .3, .3) }, hov: { value: new THREE.Vector4(-1, -1, 1, 1) }, hk: F(0), press: F(0), seed: F(0), blur: F(0),
       ...(wet ? { city: T(), sheet: { value: sheetT }, wipe: { value: wipe.t }, eye: { value: new THREE.Vector3() }, right: { value: new THREE.Vector3() }, up: { value: new THREE.Vector3() }, fwd: { value: new THREE.Vector3() }, tanv: { value: new THREE.Vector2() }, pane: V4(), time: F(20), wet: F(.8), said: F(1), flash: F(0) } : {}) },
     vertexShader: FULL, fragmentShader: `${LAY} uniform sampler2D D;uniform vec2 lean;uniform vec3 avg;uniform vec4 hov;uniform float hk,press,seed,blur;${wet ? RAIN : ''}
       vec3 seen(vec2 o){vec2 u=o;for(int i=0;i<3;i++)u=o-lean*(texture2D(D,clamp(u,0.,1.)).r-.33);u=clamp(u,0.,1.);
-        vec4 k=texture2D(B,u);vec3 b=k.rgb,c=b+(texture2D(W,u).rgb-b)*lay(avg);${wet ? 'if(k.a<.996)c+=(1.-k.a)*rainy(u);' : ''}return c;}
+        vec4 k=texture2D(B,u);vec3 b=k.rgb,c=b+(texture2D(W,u).rgb-b)*lay(avg);${wet ? 'if(k.a<.996&&u.y>.25)c+=(1.-k.a)*rainy(u);' : ''}return c;}
       void main(){vec2 u=spot();vec3 c;if(blur>.0005){c=vec3(0.);for(int i=0;i<13;i++)c+=seen(u+vec2(blur*(float(i)/12.-.5),0.));c/=13.;}else c=seen(u);
         vec2 q=(u-hov.xy)/hov.zw;float h=smoothstep(1.25,.55,length(q));c*=1.+h*(hk*.22-press*.3);c+=h*hk*vec3(.035,.045,.06);
         float n=fract(sin(dot(gl_FragCoord.xy+seed,vec2(12.9898,78.233)))*43758.5453);c+=(n-.5)/170.;gl_FragColor=vec4(c,1.);}` });
@@ -147,14 +147,14 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
     finish(); era = name; const me = ++turn; drop(); PLACES.forEach(k => printed(k, null));   // another era, another kind of box
     waiting = (async () => {
       const at = await (await get(`${name}/room.json`)).json();
-      const list = ['b', 'w', 'depth', ...(at.off ? ['off'] : []), ...(name === 'tokyo' ? ['a', 'city'] : [])], films = ['swap', ...['arm', 'loop', 'light'].filter(k => at[k])];
+      const list = ['b', 'w', 'depth', ...(at.off ? ['off', 'offw'] : []), ...(name === 'tokyo' ? ['a', 'city'] : [])], films = ['swap', ...['arm', 'loop', 'light'].filter(k => at[k])];
       const [got, bufs] = await Promise.all([Promise.all(list.map(n => bitmap(`${name}/${n}.webp`))), Promise.all(films.map(async n => (await get(`${name}/${n}.ivf`)).arrayBuffer()))]);
       await document.fonts?.load?.(WORDS[name].font.replace('{}', 40)).catch?.(() => {});
       if (me !== turn) { got.forEach(b => b.close()); return false; }
       list.forEach((n, i) => { tex[n] = plate(got[i], n === 'city'); });
       films.forEach((n, i) => { clips[n] = n === 'swap' ? film(bufs[i], 30, 3) : n === 'arm' ? film(bufs[i], 4, 0) : film(bufs[i], 24, 0, true); });
       info = at; bigB = target(got[0].width, got[0].height); bigW = target(got[1].width, got[1].height); tB.value = bigB.texture; tW.value = bigW.texture;
-      const u = mixM.uniforms; u.restB.value = tex.b; u.off.value = tex.off || black; u.hasOff.value = tex.off ? 1 : 0; u.cover.value = tex.a || black; u.hasCover.value = tex.a ? 1 : 0;
+      const u = mixM.uniforms; u.restB.value = tex.b; u.hasOff.value = tex.off ? 1 : 0; u.cover.value = tex.a || black; u.hasCover.value = tex.a ? 1 : 0;
       u.sbox.value.set(...at.swap.box); u.planes.value = at.swap.planes; u.sh.value = clips.swap.clip.h / at.swap.planes; if (at.arm) { u.abox.value.set(...at.arm.box); u.ah.value = clips.arm.clip.h / 2; } if (at.loop) u.lbox.value.set(...at.loop.box);
       camera.fov = 2 * Math.atan(Math.tan(at.cam.hfov * Math.PI / 360) / (16 / 9)) * 180 / Math.PI; camera.updateProjectionMatrix();
       camera.position.set(...at.cam.pos); camera.lookAt(...at.cam.look); camera.updateMatrixWorld();
@@ -244,7 +244,7 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
     if (!P.loop) u.lon.value = 0; else { u.lava0.value = clips.loop.b; u.lava1.value = clips.loop.a; } if (!P.light) u.gon.value = 0; else { u.sun0.value = clips.light.b; u.sun1.value = clips.light.a; }
     u.swap.value = clips.swap.a; u.son.value = sw?.dressed ? 1 : 0; u.lamp.value = lamp.k * lamp.k * (3 - 2 * lamp.k);
     if (!stale) return; stale = false; quad.material = mixM;
-    for (const [rt, k, i] of [[bigB, 'b', 0], [bigW, 'w', 1]]) { u.rest.value = tex[k]; u.p.value = i; renderer.setRenderTarget(rt); renderer.render(one, flat); }   // a target brings its own size
+    for (const [rt, k, i] of [[bigB, 'b', 0], [bigW, 'w', 1]]) { u.rest.value = tex[k]; u.off.value = tex[i ? 'offw' : 'off'] || black; u.p.value = i; renderer.setRenderTarget(rt); renderer.render(one, flat); }   // a target brings its own size
     renderer.setRenderTarget(null);
   }
 
