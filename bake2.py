@@ -34,6 +34,7 @@ def box(b):
 def shot(name,w,spp,b=None,v=None):
     p=f'{OUT}/{name}.png'
     if os.path.exists(p): return
+    while os.path.exists(os.path.join(HERE,'PAUSE')): time.sleep(2)
     if v is not None: paper(v)
     box(b); render(p+'.part.png',w,w*9//16,max(4,int(spp*(K if QUICK else 1))),exposure=EX,look=LOOK); os.replace(p+'.part.png',p); print('SHOT',name,round(time.time()-T0,1),flush=True); time.sleep(.12)
 T0=time.time(); H=lambda w:w*9//16
@@ -60,6 +61,7 @@ if 'still' in what:
             b=m.node_tree.nodes['Principled BSDF']; i=b.inputs['Emission Color']; ls=[(l.from_socket,l.to_socket) for l in b.inputs['Emission Strength'].links]; links.append((m,i.default_value[:],ls,[(l.from_socket,l.to_socket) for l in i.links]))
             for l in list(i.links): m.node_tree.links.remove(l)
             i.default_value=(0,0,0,1)
+            if m.name.split('.')[0]!='opal': b.inputs['Base Color'].default_value=(.8,.76,.7,1) if m.name[:3] in('bal','was') else (.45,.12,.2,1)
         shot('off',W,320,v=0); info['off']=True
         for l,e in keep: l.data.energy=e
         for m,c,_,cl in links:
