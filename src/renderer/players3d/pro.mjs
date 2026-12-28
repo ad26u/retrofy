@@ -56,7 +56,7 @@ export function tex(w, h, draw, { srgb = true, rep } = {}) {
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t;
 }
-export function live(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { g: c.getContext('2d'), t, w, h }; }
+export function live(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData = { live: true }; return { g: c.getContext('2d'), t, w, h }; }
 // Printed lettering: a clear plane with ink on it.
 export function print(parent, w, h, draw, p, r, k = 64) {
   const t = tex(Math.round(w * k), Math.round(h * k), (g, W, H) => { g.scale(k, k); g.textBaseline = 'middle'; draw(g, W / k, H / k); });
@@ -66,16 +66,23 @@ export const FLAT = [-Math.PI / 2, 0, 0], F = 'Inter, "Helvetica Neue", "Segoe U
 
 // Straight brushing for metal faces (world-size UVs, 1 unit = 1 cm).
 export const brush = () => tex(512, 512, (g, w, h) => { g.fillStyle = '#909090'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const v = rnd() < .5 ? 255 : 30; g.fillStyle = `rgba(${v},${v},${v},${rnd(.03, .13)})`; g.fillRect(rnd(-200, w), rnd(0, h), rnd(120, 700), rnd(.5, 1.4)); } }, { srgb: false, rep: [1 / 14, 1 / 14] });
-export function walnut() {
-  const S = 2048, paint = (g, w, h, bump) => {
-    g.fillStyle = bump ? '#808080' : '#6b4025'; g.fillRect(0, 0, w, h);
-    const wave = (x, y0) => y0 + Math.sin(x * .0021 + y0 * .006) * 26 + Math.sin(x * .0052 + y0 * .013) * 9 + Math.exp(-(((x - 1240) / 330) ** 2)) * 120 * Math.sin((y0 - 900) / 420);
-    if (!bump) for (let i = 0; i < 44; i++) { const y = rnd(-80, h + 80); g.strokeStyle = `rgba(${rnd() < .55 ? '44,22,10' : '168,108,62'},${rnd(.08, .24)})`; g.lineWidth = rnd(14, 60); g.beginPath(); for (let x = -20; x <= w + 20; x += 24) g.lineTo(x, wave(x, y)); g.stroke(); }
-    for (let i = 0; i < 520; i++) { const y = rnd(-80, h + 80); g.strokeStyle = bump ? `rgba(20,20,20,${rnd(.05, .2)})` : `rgba(${rnd() < .7 ? '34,16,7' : '190,128,78'},${rnd(.06, .3)})`; g.lineWidth = rnd(.7, 2.6); g.beginPath(); for (let x = -20; x <= w + 20; x += 24) g.lineTo(x, wave(x, y)); g.stroke(); }
-    for (let i = 0; i < 5200; i++) { const x = rnd(0, w), y = rnd(-60, h + 60), L = rnd(8, 38), a = wave(x, y), b = wave(x + L, y); g.strokeStyle = bump ? 'rgba(0,0,0,.5)' : `rgba(24,10,4,${rnd(.18, .5)})`; g.lineWidth = rnd(.8, 1.7); g.beginPath(); g.moveTo(x, a); g.lineTo(x + L, b); g.stroke(); }
-  };
-  const o = { rep: [1 / 48, 1 / 48] }, s0 = seed; const map = tex(S, S, (g, w, h) => paint(g, w, h), o); seed = s0;
-  return { map, bumpMap: tex(1024, 1024, (g) => { g.scale(.5, .5); paint(g, S, S, true); }, { ...o, srgb: false }) };
+// Photographed wood: its colour, its relief and how it shines (textures/). A picture loads once and is shared; until it
+// arrives the surface has the wood's plain colour, and whoever draws it is told when it is there (`onPhoto`).
+const PLAIN = { walnut: '#6e432b', oak: '#cfa578', pine: '#c2894f' }, shots = new Map(), told = new Set();
+export const onPhoto = fn => { told.add(fn); return () => told.delete(fn); };
+function shot(file, plain, srgb) {
+  let s = shots.get(file); if (s) return s;
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); if (g) { g.fillStyle = plain; g.fillRect(0, 0, 1024, 1024); }
+  s = { c, users: [], srgb }; shots.set(file, s);
+  (async () => {
+    const r = await fetch(new URL(`../textures/${file}.webp`, import.meta.url)), b = await createImageBitmap(await r.blob());
+    g.drawImage(b, 0, 0, 1024, 1024); b.close(); s.users.forEach(t => { t.needsUpdate = true; }); clearTimeout(shot.t); shot.t = setTimeout(() => told.forEach(f => f()), 30);
+  })().catch(() => { /* the plain colour stays */ });
+  return s;
+}
+export function wood(name, { rep = [1 / 48, 1 / 48], turn = 0, depth = .7 } = {}) {
+  const one = (file, plain, srgb) => { const s = shot(file, plain, srgb), t = new THREE.CanvasTexture(s.c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.rotation = turn; s.users.push(t); t.addEventListener('dispose', () => { s.users = s.users.filter(u => u !== t); }); return t; };
+  return { map: one(name, PLAIN[name], true), normalMap: one(`${name}-n`, '#8080ff', false), normalScale: new THREE.Vector2(depth, depth), roughnessMap: one(`${name}-r`, '#b4b4b4', false) };
 }
 
 // ---------- a photo studio to reflect ----------
@@ -128,7 +135,7 @@ export function line(g, text, x, y, maxW, size, weight = 600, font = F, min = .6
 // A printed label that belongs to a song: drawn at once, and again when the real cover arrives.
 export function label(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; let turn = 0;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData = { song: true }; let turn = 0;
   return { t, set(track, color, ready) {
     const me = ++turn; let art = null;
     const paint = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.textAlign = 'left'; g.clearRect(0, 0, w, h); g.save(); draw(g, art, track, color || '#c8323a', w, h); g.restore(); t.needsUpdate = true; };
@@ -177,10 +184,10 @@ export function changer({ make, seat, hover, outVia, aside, away, inVia, tilt = 
   };
 }
 // What every player does the same way: songs in and out, the lid by hand, playing, progress, volume.
-export function player({ root, body, view, controls, seatPoint, ch, lid = false, hum = false, update }) {
+export function player({ root, body, view, controls, seatPoint, ch, lid = false, hum = false, parts = {}, update }) {
   const S = { play: false, lid: false, prog: 0, ms: 0, vol: .5, track: null, open: 0 };
   return {
-    root, body, view, controls, seatPoint,
+    root, body, view, controls, seatPoint, parts, media: ch,
     get humming() { return hum && S.play; }, get busy() { return ch.busy; }, get loaded() { return ch.loaded; }, get lidOpen() { return S.lid; },
     place(t, c) { S.track = t; ch.place(t, c); },
     insert(t, c) { S.play = false; S.lid = false; S.track = t; S.prog = S.ms = 0; ch.insert(t, c); },

@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="styles/app.css">
 <link rel="stylesheet" href="styles/eras.css">
 <link rel="stylesheet" href="styles/lyrics.css">
+<link rel="stylesheet" href="styles/sets.css">
+<link rel="stylesheet" href="styles/room.css">
 </head>
 <body data-theme="vinyls">
 <div id="sky" class="sky"></div>
@@ -60,7 +62,7 @@
       <div class="tool" id="lyrics-btn" role="button" tabindex="0" title="Show or hide lyrics">Lyrics: On</div>
       <div class="tool" id="sound-btn" role="button" tabindex="0" title="Turn the sounds on or off">Sound: On</div>
       <div class="tool" id="mini-btn" role="button" tabindex="0" title="Mini player (M)">Mini</div>
-      <div class="tool" id="focus-btn" role="button" tabindex="0" title="Focus mode (F)">Focus</div>
+      <div class="tool" id="focus-btn" role="button" tabindex="0" title="Step into the room (F)">Room</div>
       <div class="tool" id="keys-btn" role="button" tabindex="0" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">⌨</div>
       <div class="tool" id="blur-btn" hidden>Blur: On</div><div class="tool" id="bg-btn" hidden>＋ Background</div>
     </div>
@@ -98,14 +100,14 @@
           <div class="ctl cb" id="p-next" role="button" tabindex="0" title="Next" aria-label="Next"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg></div>
         </div>
       </div>
-      <div class="deck" id="deck" role="button" tabindex="0" title="Drop a song here to play it · click for focus mode"></div>
+      <div class="deck" id="deck" role="button" tabindex="0" title="Drop a song here to play it · click to step into its room"></div>
     </div>
   </footer>
   <div class="set" id="dig-set" hidden></div>
   <div class="setbar" id="dig-bar" hidden><button id="dig-again">Dig again</button><button class="go" id="dig-play">Play the set</button></div>
   <div class="empty card" id="lib-empty" hidden></div>
   <div class="focus-hint small" aria-hidden="true">Press the player's own buttons · Esc to leave</div>
-  <button id="focus-exit" class="focus-exit" type="button" title="Leave focus mode (Esc)">✕ Leave · Esc</button>
+  <button id="focus-exit" class="focus-exit" type="button" title="Leave the room (Esc)">✕ Leave · Esc</button>
 </section>
 
 

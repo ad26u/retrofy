@@ -1,0 +1,20 @@
+/* Where the shelf hangs: a wall with real light on it, and the table the crates and the player stand on. Both are
+   pictures worked out in Blender (rooms-src/sets.py), one pair per era for day and one for night. */
+body[data-theme] .sky{background:var(--wall2) var(--set-wall) 50% 30%/cover no-repeat}
+body[data-theme] .sky::before{display:none}
+body[data-theme] .sky::after{content:"";position:fixed;left:0;right:0;bottom:0;height:236px;background:var(--set-table) 50% 0/100% 100% no-repeat;box-shadow:0 -1px 0 rgba(255,255,255,.16),0 -10px 26px rgba(0,0,0,.2)}
+body[data-theme] .sky::after{-webkit-mask:none;mask:none}
+body[data-theme] #library .shaft{display:none}
+body[data-theme="vinyls"]{--set-wall:url("../sets/vinyls-day-wall.webp");--set-table:url("../sets/vinyls-day-table.webp")}
+body.dark[data-theme="vinyls"]{--set-wall:url("../sets/vinyls-night-wall.webp");--set-table:url("../sets/vinyls-night-table.webp")}
+body[data-theme="y2k"]{--set-wall:url("../sets/y2k-day-wall.webp");--set-table:url("../sets/y2k-day-table.webp")}
+body.dark[data-theme="y2k"]{--set-wall:url("../sets/y2k-night-wall.webp");--set-table:url("../sets/y2k-night-table.webp")}
+body[data-theme="aero"]{--set-wall:url("../sets/aero-day-wall.webp");--set-table:url("../sets/aero-day-table.webp")}
+body.dark[data-theme="aero"]{--set-wall:url("../sets/aero-night-wall.webp");--set-table:url("../sets/aero-night-table.webp")}
+body[data-theme="tokyo"]{--set-wall:url("../sets/tokyo-day-wall.webp");--set-table:url("../sets/tokyo-day-table.webp")}
+body.dark[data-theme="tokyo"]{--set-wall:url("../sets/tokyo-night-wall.webp");--set-table:url("../sets/tokyo-night-table.webp")}
+body[data-theme="ipod"]{--set-wall:url("../sets/ipod-day-wall.webp");--set-table:url("../sets/ipod-day-table.webp")}
+body.dark[data-theme="ipod"]{--set-wall:url("../sets/ipod-night-wall.webp");--set-table:url("../sets/ipod-night-table.webp")}
+/* the playing song colours the wall a little, not the table */
+#wallart .wash{opacity:calc(var(--wash,.26) * .5)}
+#wallart .layer{-webkit-mask:linear-gradient(#000 calc(100% - 262px),transparent calc(100% - 236px));mask:linear-gradient(#000 calc(100% - 262px),transparent calc(100% - 236px))}

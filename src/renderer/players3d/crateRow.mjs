@@ -5,7 +5,7 @@
 // The canvas reaches up over the shelf's lip so a crate can be carried up there; only the band the crates
 // stand in takes the mouse, through plain buttons laid over each crate (also what the keyboard reaches).
 import { THREE, spring } from './kit.mjs';
-import { studio } from './pro.mjs';
+import { studio, onPhoto } from './pro.mjs';
 import { buildCrate } from './crateParts.mjs';
 
 export const PAGE = 3;
@@ -212,6 +212,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
   prev.addEventListener('click', () => { if (page > 0) { page--; build(); onPage(page); } });
   next.addEventListener('click', () => { if (page < pages() - 1) { page++; build(); onPage(page); } });
   document.addEventListener('visibilitychange', wake);
+  onPhoto(wake);
   new MutationObserver(wake).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // dark mode
   size();
 

@@ -14,7 +14,7 @@ import { activate, playDirect, playSet } from './playFlow.mjs';
 import { createShelf } from './shelf.mjs';
 import { createListenLog } from './history.mjs';
 import { createStats } from './stats.mjs';
-import { initPlayer, startedPlaying, stopPolling, updatePlayButton } from './player.mjs';
+import { initPlayer, startedPlaying, stopPolling, updatePlayButton, refreshNext } from './player.mjs';
 import { deck } from './deckController.mjs';
 import { devicesFor } from './deck.mjs';
 import { eraOf, ERA } from './eras.mjs';
@@ -151,7 +151,7 @@ function applySound(on) {
 }
 applySound((() => { try { return localStorage.getItem('aero.sound') !== 'off'; } catch { return true; } })());
 function applyLyrics(on) {
-  $('lyrics').hidden = !on;
+  $('lyrics').hidden = !on; deck.showWords(on);
   $('lyrics-btn').textContent = on ? 'Lyrics: On' : 'Lyrics: Off';
   try { localStorage.setItem('aero.lyrics', on ? 'on' : 'off'); } catch {}
 }
@@ -194,7 +194,7 @@ const settled = () => new Promise(res => {
   setTimeout(res, 450);
 });
 function glide(on) {
-  const change = () => document.body.classList.toggle('focus', on);
+  const change = () => { document.body.classList.toggle('focus', on); document.body.classList.remove('idle'); };
   if (!document.startViewTransition) { change(); return Promise.resolve(); }
   document.documentElement.classList.add('vt-light');
   return softly(change).then(() => document.documentElement.classList.remove('vt-light'));
@@ -202,13 +202,15 @@ function glide(on) {
 function setFocus(on) {
   if (document.body.classList.contains('focus') === on) return;
   $('focus-btn').setAttribute('aria-pressed', String(on));
+  const room = on ? deck.prepareRoom() : null;     // the room is made ready while the window goes full screen
+  const walkIn = () => Promise.race([room || Promise.resolve(), new Promise(r => setTimeout(r, 1500))]).then(() => glide(true)).then(refreshNext);
   const fs = document.documentElement.requestFullscreen && document.exitFullscreen;
   if (on) {
     if (fs && !document.fullscreenElement) {
       const ready = settled();
       try { document.documentElement.requestFullscreen().catch(() => {}); } catch {}
-      ready.then(() => glide(true));
-    } else glide(true);
+      ready.then(walkIn);
+    } else if (room) walkIn(); else { glide(true); refreshNext(); }
   } else {
     glide(false).then(() => { try { if (fs && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch {} });
   }
@@ -225,6 +227,13 @@ deck.onAction = action => {
 $('deck').addEventListener('click', () => setFocus(true));
 $('deck').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFocus(true); } });
 $('focus-exit').onclick = () => setFocus(false);
+// The room is left alone when you are: the controls and the pointer show when the mouse moves, and go again.
+let idleT = null;
+document.addEventListener('pointermove', () => {
+  if (!document.body.classList.contains('focus')) return;
+  document.body.classList.remove('idle'); clearTimeout(idleT);
+  idleT = setTimeout(() => { if (document.body.classList.contains('focus') && !document.querySelector('.ctls:hover')) document.body.classList.add('idle'); }, 2600);
+});
 const listenLog = createListenLog({
   load: () => { try { return JSON.parse(localStorage.getItem('aero.history')); } catch { return null; } },
   save: d => { try { localStorage.setItem('aero.history', JSON.stringify(d)); } catch {} },
@@ -284,7 +293,7 @@ $('keys-btn').onclick = () => showShortcuts();
 function showShortcuts() {
   aeroMessage({
     title: 'Keyboard shortcuts',
-    body: 'Hover the shelf or use ← → to flip through songs · Enter or click the one in front to play it, or drag it onto the player · Space: play or pause · N / P: next or previous song · G: dig · T: change era · D: dark mode · S: what you listened to · M: mini player · F: focus mode · Esc: close',
+    body: 'Hover the shelf or use ← → to flip through songs · Enter or click the one in front to play it, or drag it onto the player · Space: play or pause · N / P: next or previous song · G: dig · T: change era · D: dark mode · S: what you listened to · M: mini player · F: the room · Esc: close',
     actionLabel: 'Got it',
   });
 }

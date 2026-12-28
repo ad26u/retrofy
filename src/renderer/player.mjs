@@ -66,7 +66,7 @@ let lyrKey = null;
 let lastIdx = null;
 
 function showLyrics(next) {
-  lyr = next;
+  lyr = next; deck.setLyrics(lyr);
   lastIdx = null;
   renderLyricsList($('lyrics'), lyr);
   $('lyr-note').textContent = lyr.kind === 'plain' ? 'Not synced' : '';
@@ -122,6 +122,14 @@ async function refreshQueueStack() {
   stackApi().setItems(q);
 }
 
+// The room shows the song that comes next on its pile. Only asked for while the room is open.
+export async function refreshNext() {
+  if (!document.body.classList.contains('focus')) return;
+  const q = await aero.player.queue();
+  if (isErr(q) || !Array.isArray(q)) return;
+  deck.setNext(q.find(t => t?.uri && t.uri !== now.track?.uri) || null);
+}
+
 const HIDDEN_POLL_MS = 10000; // window hidden: keep counting listening time, but check Spotify less
 let lastPollAt = 0;
 async function poll() {
@@ -154,6 +162,7 @@ async function poll() {
     followInStack(st?.track);
     if (!selectedTrack()) refreshLibraryBackground();
     refreshQueueStack();
+    refreshNext();
     updatePlayButton();
   }
 }

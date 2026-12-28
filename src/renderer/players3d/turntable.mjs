@@ -1,12 +1,12 @@
 // Vinyls: a walnut turntable with a champagne aluminium top, a strobe platter and a curved tonearm.
 // The arm goes home, the record is lifted off and the next one is levelled over the spindle and let down.
 import * as K from './pro.mjs';
-const { THREE, RoundedBoxGeometry, TAU, V, std, phy, clamp, ease, rnd, rr, circ, ext, slab, lathe, inn, polar, put, grp, many, tube, tex, live, print, FLAT, F, brush, walnut, rainbow, icon, line, label, shortTime, spring, pushButton, changer, player, volumeOnly, titleOf, artistOf, lerp3, bez, eio, eout, seg } = K;
+const { THREE, RoundedBoxGeometry, TAU, V, std, phy, clamp, ease, rnd, rr, circ, ext, slab, lathe, inn, polar, put, grp, many, tube, tex, live, print, FLAT, F, brush, wood, rainbow, icon, line, label, shortTime, spring, pushButton, changer, player, volumeOnly, titleOf, artistOf, lerp3, bez, eio, eout, seg } = K;
 
 export function build() {
-  const root = new THREE.Group(), body = grp(root), br = brush(), w = walnut();
+  const root = new THREE.Group(), body = grp(root), br = brush(), w = wood('walnut', { rep: [1 / 46, 1 / 46], depth: .5 });
   const M = {
-    wood: phy({ ...w, bumpScale: .6, roughness: .46, clearcoat: .35, clearcoatRoughness: .28 }),
+    wood: phy({ ...w, roughness: .8, clearcoat: .35, clearcoatRoughness: .28 }),
     plate: phy({ color: 0xc9b48f, metalness: 1, roughness: .46, roughnessMap: br, anisotropy: .55 }),
     alu: phy({ color: 0xcfcdc9, metalness: 1, roughness: .32, anisotropy: .8, anisotropyRotation: Math.PI / 2 }),
     chrome: std({ color: 0xffffff, metalness: 1, roughness: .06 }), brass: std({ color: 0xd9ab58, metalness: 1, roughness: .2 }),
@@ -96,7 +96,7 @@ export function build() {
     volumeOnly(cap, 'Volume · slide it', { slide: true }), { obj: swing, action: 'toggle', label: 'Lift or lower the arm', press() {}, update() {} },
   ];
   return player({
-    root, body, ch, controls, seatPoint: V(PX, RY, PZ), view: { look: [0, 5, .5], dist: 93, yaw: -.5, pitch: .6, foot: [46, 36] },
+    root, body, ch, controls, parts: { swing, lift, A0, A1 }, seatPoint: V(PX, RY, PZ), view: { look: [0, 5, .5], dist: 93, yaw: -.5, pitch: .6, foot: [46, 36] },
     update(dt, t, s) {
       om = ease(om, s.play ? 1.5 : 1.1, s.play ? 3.49 : 0, dt); plat.rotation.y -= om * dt; ch.now.spin.rotation.y -= om * dt;
       if (wob > .001) { wob *= Math.pow(.02, dt); ch.now.spin.rotation.x = Math.sin(t * 26) * .012 * wob; ch.now.spin.rotation.z = Math.cos(t * 24) * .012 * wob; }

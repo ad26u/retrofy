@@ -100,3 +100,13 @@ test('the main window applies that zoom when it loads and whenever it is resized
   main.size = [1300, 820]; main.handlers.resize();
   expect(zooms.at(-1)).toBe(1);
 });
+
+test('the window opens where it was last time, on that screen, unless the screen is gone', () => {
+  const { lastPlace } = require('../../src/main/windows');
+  const one = { workArea: { x: 0, y: 0, width: 1920, height: 1040 } }, two = { workArea: { x: 1920, y: 0, width: 2560, height: 1400 } };
+  const there = { x: 2100, y: 60, width: 1700, height: 1000 };
+  expect(lastPlace(there, [one, two])).toEqual(there);
+  expect(lastPlace(there, [one])).toBeNull();
+  expect(lastPlace(null, [one])).toBeNull();
+  expect(lastPlace({ ...there, x: 10, width: 300, height: 200 }, [one])).toMatchObject({ width: 1024, height: 680 });
+});

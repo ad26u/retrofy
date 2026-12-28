@@ -5,7 +5,7 @@ import * as K from './pro.mjs';
 import { caseMaker } from './cases.mjs';
 import { shelfPose, SHELF_FEEL } from '../shelfLayout.mjs';
 import { colorFor } from '../eras.mjs';
-const { THREE, RoundedBoxGeometry, std, phy, rr, ext, slab, lathe, put, grp, many, tex, print, F, brush, walnut, studio, clamp, eout } = K;
+const { THREE, RoundedBoxGeometry, std, phy, rr, ext, slab, lathe, put, grp, many, tex, print, F, brush, wood, studio, clamp, eout } = K;
 
 const U = 10;                    // px per unit at scale 1
 const FAR = 150, EYE = 25;       // how far the camera stands, and how high above the board (units)
@@ -18,12 +18,6 @@ const soft = (a, b, u) => { const x = clamp((u - a) / (b - a)); return x * x * x
 const settleOut = u => 1 - Math.pow(1 - clamp(u), 3.6);
 
 // ---------- the boards ----------
-function oak() {
-  return tex(2048, 512, (g, w, h) => {
-    g.fillStyle = '#dcb98a'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 700; i++) { const y = K.rnd(0, h), k = K.rnd() < .6; g.strokeStyle = k ? `rgba(140,92,48,${K.rnd(.05, .22)})` : `rgba(255,236,204,${K.rnd(.05, .25)})`; g.lineWidth = K.rnd(.6, 3); g.beginPath(); const p = K.rnd(0, 6), a = K.rnd(1, 7); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x * .004 + p) * a); g.stroke(); }
-  }, { rep: [1 / 70, 1 / 18] });
-}
 function board(theme) {
   const g = new THREE.Group(), L = 330, D = FRONT - BACK, ZC = (FRONT + BACK) / 2, brass = std({ color: 0xe0b562, metalness: 1, roughness: .24 }), chrome = std({ color: 0xc4c8d4, metalness: 1, roughness: .16 });
   // a board with rounded front edges: its cross-section pulled along the wall
@@ -32,7 +26,7 @@ function board(theme) {
   const word = (c, w, h, ink, size, gap = .5, font = F, weight = 700) => { c.fillStyle = ink; c.font = `${weight} ${size}px ${font}`; c.textAlign = 'center'; c.letterSpacing = `${gap}px`; c.fillText('RETROFY', w / 2 + gap / 2, h / 2 + .04); };
   let H = 4, gloss = 0;
   if (theme === 'vinyls') {
-    H = 5; const w = walnut(); for (const t of [w.map, w.bumpMap]) { t.rotation = Math.PI / 2; } bar(H, 1.1, phy({ ...w, bumpScale: .8, roughness: .6, clearcoat: .12, clearcoatRoughness: .4, envMapIntensity: .55 }));
+    H = 5; bar(H, 1.1, phy({ ...wood('walnut', { rep: [1 / 62, 1 / 62], depth: .8 }), roughness: 1, clearcoat: .2, clearcoatRoughness: .3, envMapIntensity: .6 }));
     const s = sign(0, -H / 2, FRONT, 15, 2.7, .3, .3, brass, (c, a, b) => { c.shadowColor = 'rgba(255,240,200,.8)'; c.shadowOffsetY = 1.5; word(c, a, b, '#4a2f0c', 1.35, .75, '"DM Serif Display", Georgia, serif', 400); });
     many(s, lathe([[0, 0], [.26, 0], [.22, .12], [0, .16]], 20).rotateX(Math.PI / 2), std({ color: 0xa87a30, metalness: 1, roughness: .3 }), 2, (o, i) => o.position.set(i ? 6.7 : -6.7, 0, .3));
   } else if (theme === 'y2k') {
@@ -46,7 +40,7 @@ function board(theme) {
     put(g, new RoundedBoxGeometry(L, .3, .5, 2, .14), std({ color: 0x0a4a80, emissive: 0x49c6ff, emissiveIntensity: 2 }), [0, -H - .05, FRONT - 2.4], null, false);
     sign(0, -H - 2.2, FRONT - 1.6, 16.6, 3, 1.48, 1, phy({ color: 0x1287ea, roughness: .08, clearcoat: 1, clearcoatRoughness: .01, sheen: .5 }), (c, a, b) => word(c, a, b, '#fff', 1.35, .7, '"Nunito Sans", Arial, sans-serif', 800), .46);
   } else if (theme === 'tokyo') {
-    H = 2.6; const o = oak(); o.rotation = Math.PI / 2; bar(H, .5, phy({ map: o, roughness: .5, clearcoat: .15 }));
+    H = 2.6; bar(H, .5, phy({ ...wood('oak', { rep: [1 / 62, 1 / 62], depth: .7 }), roughness: .95, clearcoat: .15, clearcoatRoughness: .35, envMapIntensity: .8 }));
     const s = sign(0, -H - 2.3, FRONT - 2, 16, 3, .16, .22, std({ color: 0xfbf7ee, roughness: .8 }), (c, a, b) => { c.fillStyle = '#d2321f'; c.beginPath(); c.roundRect(.7, .5, 1.75, 1.75, .28); c.fill(); c.fillStyle = '#fff'; c.font = '700 1.2px serif'; c.textAlign = 'center'; c.fillText('音', 1.58, 1.42); c.translate(1.2, 0); word(c, a, b, '#26231d', 1.25, .6, '"Zen Maru Gothic", sans-serif', 700); }, .05);
     for (const x of [-6.6, 6.6]) put(s, new THREE.CylinderGeometry(.07, .07, 1.6, 10), brass, [x, 2, .1], null, false);
   } else {
@@ -71,6 +65,7 @@ export function createShelfView(host, { below = () => 0 } = {}) {
   wall.material.onBeforeCompile = q => { q.vertexShader = q.vertexShader.replace('void main() {', 'varying float wy;\nvoid main() {\nwy = position.y + 30.;'); q.fragmentShader = q.fragmentShader.replace('void main() {', 'varying float wy;\nvoid main() {').replace('opacity * (', 'opacity * smoothstep( -24., -7., wy ) * ('); };
   wall.receiveShadow = true; room.add(wall);
 
+  K.onPhoto(() => redraw());
   let theme = null, maker = null, plank = null, items = [], cases = new Map(), playing = null, w = 0, h = 0, k = 1, top = 0, last = null, hovered = -1, deal = null, out = null, away = false, slow = 0, want = 0;
   const colour = t => colorFor(theme, t);
   const redraw = () => { if (!want) want = requestAnimationFrame(() => { want = 0; if (last) draw(); }); };
@@ -176,7 +171,7 @@ export function createShelfView(host, { below = () => 0 } = {}) {
     room.visible = false; songs.scale.y = -1; R.shadowMap.autoUpdate = false; R.setRenderTarget(mirror); R.setClearColor(0, 0); R.clear(); R.render(scene, cam);
     under.forEach(o => { o.visible = true; }); songs.scale.y = 1; room.visible = true; R.shadowMap.autoUpdate = true; R.setRenderTarget(null);
   }
-  function draw() { const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1.3 : 1.8; scene.environmentIntensity = dark ? .52 : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if ((deal || out) && blur) smear(blur); else paint(); }
+  function draw() { const dark = document.body.classList.contains('dark'); key.intensity = dark ? 1.05 : 1.8; scene.environmentIntensity = dark ? .42 : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if ((deal || out) && blur) smear(blur); else paint(); }
 
   // Motion blur, the way a camera does it: several moments inside one frame, averaged.
   const N = 6; let blur = null, kit = null;

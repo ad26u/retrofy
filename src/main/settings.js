@@ -9,6 +9,8 @@ function createSettings({ dir }) {
     getClientId() { return read().clientId || null; },
     setClientId(id) { write({ ...read(), clientId: String(id).trim() }); },
     getMiniPos() { const p = read().miniPos; return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null; },
+    getMainBounds() { const b = read().mainBounds; return b && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(b[k])) ? b : null; },
+    setMainBounds({ x, y, width, height }) { write({ ...read(), mainBounds: { x, y, width, height } }); },
     setMiniPos({ x, y }) { write({ ...read(), miniPos: { x, y } }); },
   };
 }

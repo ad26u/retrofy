@@ -10,6 +10,13 @@ function uiZoom(w, h) {
   return Math.min(2, Math.max(1, Math.floor(k * 20) / 20));
 }
 
+// Where the window was last time, if that screen is still there (a second monitor may have been unplugged).
+function lastPlace(saved, displays) {
+  if (!saved) return null;
+  const on = displays.find(({ workArea: a }) => saved.x + saved.width / 2 >= a.x && saved.x + saved.width / 2 < a.x + a.width && saved.y >= a.y - 40 && saved.y < a.y + a.height - 80);
+  return on ? { x: Math.round(saved.x), y: Math.round(saved.y), width: Math.max(1024, Math.round(saved.width)), height: Math.max(680, Math.round(saved.height)) } : null;
+}
+
 function createWindowManager({ BrowserWindow, screen, settings, preload, rendererDir, guard = () => {}, onConsole = null }) {
   let main = null;
   let mini = null;
@@ -18,8 +25,9 @@ function createWindowManager({ BrowserWindow, screen, settings, preload, rendere
 
   function createMain() {
     const area = screen?.getPrimaryDisplay?.().workArea || { width: 1280, height: 800 };
+    const back = lastPlace(settings?.getMainBounds?.(), screen?.getAllDisplays?.() || []);
     main = new BrowserWindow({
-      width: Math.max(1280, Math.round(area.width * .78)), height: Math.max(800, Math.round(area.height * .82)), minWidth: 1024, minHeight: 680,
+      width: Math.max(1280, Math.round(area.width * .78)), height: Math.max(800, Math.round(area.height * .82)), minWidth: 1024, minHeight: 680, ...back,
       title: 'Retrofy', backgroundColor: '#5ec8f5', webPreferences,
     });
     main.setMenuBarVisibility(false);
@@ -27,6 +35,9 @@ function createWindowManager({ BrowserWindow, screen, settings, preload, rendere
     if (onConsole) main.webContents.on('console-message', onConsole);
     const fitZoom = () => { const [w, h] = main.getContentSize?.() || [1280, 800]; main.webContents.setZoomFactor?.(uiZoom(w, h)); };
     main.on('resize', fitZoom);
+    let keep = null;
+    const remember = () => { clearTimeout(keep); keep = setTimeout(() => { if (alive(main) && !main.isFullScreen?.() && !main.isMinimized?.() && !main.isMaximized?.() && main.getBounds) settings.setMainBounds?.(main.getBounds()); }, 400); };
+    main.on('moved', remember); main.on('move', remember); main.on('resize', remember);
     main.on('show', fitZoom);   // the mini player shares the page zoom (same origin), so set it again on return
     main.webContents.on('did-finish-load', fitZoom);
     main.loadFile(path.join(rendererDir, 'index.html'));
@@ -75,4 +86,4 @@ function createWindowManager({ BrowserWindow, screen, settings, preload, rendere
   };
 }
 
-module.exports = { uiZoom, createWindowManager, MINI };
+module.exports = { uiZoom, lastPlace, createWindowManager, MINI };

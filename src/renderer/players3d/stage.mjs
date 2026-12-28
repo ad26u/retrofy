@@ -3,7 +3,8 @@
 // Every player is built once and kept, and the others are built and warmed up while the app is idle,
 // so changing era is instant. In focus mode the player's own buttons, keys, lids and doors work.
 import { THREE, spring } from './kit.mjs';
-import { studio, contactTex, clamp } from './pro.mjs';
+import { studio, contactTex, clamp, onPhoto } from './pro.mjs';
+import { createRoomView, ROOM_OF } from './roomView.mjs';
 
 const BUILDERS = {
   turntable: () => import('./turntable.mjs'),
@@ -25,7 +26,7 @@ export function canRun3D() {
 
 const idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 200));
 
-export function createStage(host) {
+export function createStage(host, { roomView = createRoomView } = {}) {
   if (!canRun3D()) return null;
   const canvas = document.createElement('canvas');
   canvas.className = 'gl3d';
@@ -57,6 +58,8 @@ export function createStage(host) {
   const cache = new Map();                 // style -> Promise<player>
   let dev = null, style = null, want = false, waiters = [], pending = null, frameFit = null, raf = 0, last = 0, lastTick = 0, lastBusy = 0, skip = 0;
   let building = false, early = null, vol = .5, onAction = () => {}, onVolume = () => {}, hover = null, dpr = window.devicePixelRatio;
+  // In focus the same player stands in its room instead of here: the room draws it, everything else stays as it is.
+  let room = null, roomOn = false, roomBad = false, song = { track: null, color: undefined }, ms = 0, lyrics = null, nextUp = null, wordsOn = true, handOn = () => {};
   const inFocus = () => document.body.classList.contains('focus');
   const api = {
     thud(k = 4) { S.sag.v -= k; },
@@ -91,6 +94,24 @@ export function createStage(host) {
       })).catch(() => idle(step));
     };
     idle(step);
+  }
+
+  async function openRoom() {
+    if (roomBad || !inFocus() || !dev || typeof document === 'undefined') return;
+    const name = style, player = dev;
+    try {
+      if (!room) { room = roomView(document.getElementById('library') || document.body); handOn(room.canvas); room.showWords(wordsOn); }
+      if (await room.load(ROOM_OF[name]) === false) return;
+    } catch (e) { console.warn('[room]', e.message); if (!room) roomBad = true; closeRoom(); return; }   // the plain focus view still works
+    if (!inFocus() || style !== name || dev !== player) return;
+    scene.remove(player.root); room.attach(player);
+    room.setLyrics(lyrics); room.setSong(song.track, song.color, true); room.setNext(...(nextUp || [null]));
+    roomOn = true; document.body.classList.add('room'); wake();
+  }
+  function closeRoom() {
+    document.body.classList.remove('room');
+    if (!roomOn) return;
+    roomOn = false; room.hover(null); room.detach(); if (dev) scene.add(dev.root); size(); wake();
   }
 
   function fit() {
@@ -143,6 +164,7 @@ export function createStage(host) {
     last = now;
     if (dev && frameFit) {
       dev.update(dt, t, api);
+      if (roomOn) { if (room.draw(dt, ms)) lastBusy = now; raf = requestAnimationFrame(tick); return; }
       dev.body.position.y = S.sag.x * .25 + (dev.humming ? Math.sin(t * 2) * .05 : 0);
       const yaw = dev.view.yaw * S.face.x + S.yaw.x, pitch = dev.view.pitch + S.pitch.x, { R, look } = frameFit;
       camera.position.set(look.x + Math.sin(yaw) * Math.cos(pitch) * R, look.y + Math.sin(pitch) * R, look.z + Math.cos(yaw) * Math.cos(pitch) * R);
@@ -153,17 +175,20 @@ export function createStage(host) {
   }
   // wake up and draw every frame again for a while (something changed)
   const wake = () => { lastBusy = performance.now(); skip = 0; if (!raf && !document.hidden) raf = requestAnimationFrame(tick); };
-  document.addEventListener('visibilitychange', wake);
+  document.addEventListener('visibilitychange', wake); onPhoto(wake);
   let wasFocus = inFocus();
-  new MutationObserver(() => { if (inFocus() !== wasFocus) { wasFocus = inFocus(); size(); } wake(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // focus (sharper), dark
+  new MutationObserver(() => { if (inFocus() !== wasFocus) { wasFocus = inFocus(); size(); if (wasFocus) openRoom(); else closeRoom(); } wake(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // focus (sharper), dark
 
   // ---------- your hand on the player (focus mode only) ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function hit(e) {
     if (!dev?.controls || !inFocus()) return null;
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, camera);
+    if (roomOn) { room.ndc(e, ndc); ray.setFromCamera(ndc, room.camera); }
+    else {
+      const r = canvas.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+    }
     const objs = dev.controls.map(c => c.obj);
     const h = ray.intersectObjects(objs, true)[0];
     if (!h) return null;
@@ -178,6 +203,7 @@ export function createStage(host) {
   const glow = new THREE.Color(0x6ab8ff);
   function light(obj) {
     if (lit === obj) return;
+    if (roomOn) { lit = obj; room.hover(obj); return; }
     lit?.traverse(m => { if (m.isMesh && m.userData.base) m.material = m.userData.base; });
     lit = obj;
     obj?.traverse(m => {
@@ -194,63 +220,67 @@ export function createStage(host) {
   // Turning a dial, knob or click wheel changes the volume; the scroll wheel over the player does too.
   let turning = null, turned = false, sayTimer = 0, at = { x: 0, y: 0 };
   const angleAt = (c, e) => {
+    if (roomOn) { const q = room.toScreen(c.obj.getWorldPosition(new THREE.Vector3())); return Math.atan2(e.clientY - q.y, e.clientX - q.x); }
     const r = canvas.getBoundingClientRect(), p = c.obj.getWorldPosition(new THREE.Vector3()).project(camera);
     return Math.atan2(e.clientY - (r.top + (1 - p.y) / 2 * r.height), e.clientX - (r.left + (p.x + 1) / 2 * r.width));
   };
-  canvas.addEventListener('pointerdown', e => {
-    if (e.button !== 0) return;
-    const h = hit(e);
-    turned = false;
-    if (!h?.c.turn && !h?.c.slide) return;
-    turning = { c: h.c, a: angleAt(h.c, e), y: e.clientY, sum: 0 };
-    canvas.setPointerCapture?.(e.pointerId);
-  });
   const stopTurn = () => { turning = null; };
-  canvas.addEventListener('pointerup', stopTurn); canvas.addEventListener('pointercancel', stopTurn);
-  canvas.addEventListener('wheel', e => {
-    if (!inFocus() || !dev) return;
-    e.preventDefault(); e.stopPropagation();
-    at = { x: e.clientX, y: e.clientY };
-    onVolume(e.deltaY < 0 ? .04 : -.04);
-  }, { passive: false });
-  canvas.addEventListener('pointermove', e => {
-    at = { x: e.clientX, y: e.clientY };
-    if (turning?.c.slide) {                    // a slider: up is louder
-      const d = turning.y - e.clientY; turning.y = e.clientY; turning.sum += Math.abs(d); if (turning.sum > 3) turned = true;
-      onVolume(d / 130); wake(); return;
-    }
-    if (turning) {
-      const a = angleAt(turning.c, e);
-      let da = a - turning.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
-      turning.a = a; turning.sum += da;
-      if (Math.abs(turning.sum) > .2) turned = true;
-      if (turned) { turning.c.spin?.(da); onVolume(da / (2 * Math.PI) * .6); lastBusy = performance.now(); wake(); }
-      return;
-    }
-    const h = hit(e);
-    hover = h;
-    canvas.style.cursor = h ? 'pointer' : '';
-    light(h?.c.obj || null); showTip(h, e);
-    if (h) wake();
-  });
-  const leaveHand = () => { hover = null; canvas.style.cursor = ''; light(null); showTip(null); };
-  canvas.addEventListener('pointerleave', leaveHand);
+  const leaveHand = () => { hover = null; canvas.style.cursor = ''; if (room) room.canvas.style.cursor = ''; light(null); showTip(null); };
   new MutationObserver(() => { if (!inFocus()) leaveHand(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  canvas.addEventListener('click', e => {
-    const h = hit(e);
-    if (!h || !dev) return;
-    e.stopPropagation();                      // a press on the player is not a click that leaves focus
-    if (turned || !h.action) { turned = false; return; }   // that was a turn, not a press
-    h.c.press?.();
-    lastBusy = performance.now(); wake();
-    if (h.action === 'vol+' || h.action === 'vol-') { onVolume(h.action === 'vol+' ? .05 : -.05); return; }
-    if (h.action === 'lid') {
-      if (dev.setLid?.(!dev.lidOpen)) onAction(dev.lidOpen ? 'pause' : 'play', h.action);
-      return;
-    }
-    if ((h.action === 'toggle' || h.action === 'play') && dev.lidOpen) { dev.setLid(false); onAction('play', h.action); return; }
-    onAction(h.action, h.action);
-  });
+  handOn = el => {
+    el.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      const h = hit(e);
+      turned = false;
+      if (!h?.c.turn && !h?.c.slide) return;
+      turning = { c: h.c, a: angleAt(h.c, e), y: e.clientY, sum: 0 };
+      el.setPointerCapture?.(e.pointerId);
+    });
+    el.addEventListener('pointerup', stopTurn); el.addEventListener('pointercancel', stopTurn);
+    el.addEventListener('wheel', e => {
+      if (!inFocus() || !dev) return;
+      e.preventDefault(); e.stopPropagation();
+      at = { x: e.clientX, y: e.clientY };
+      onVolume(e.deltaY < 0 ? .04 : -.04);
+    }, { passive: false });
+    el.addEventListener('pointermove', e => {
+      at = { x: e.clientX, y: e.clientY };
+      if (turning?.c.slide) {                    // a slider: up is louder
+        const d = turning.y - e.clientY; turning.y = e.clientY; turning.sum += Math.abs(d); if (turning.sum > 3) turned = true;
+        onVolume(d / 130); wake(); return;
+      }
+      if (turning) {
+        const a = angleAt(turning.c, e);
+        let da = a - turning.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+        turning.a = a; turning.sum += da;
+        if (Math.abs(turning.sum) > .2) turned = true;
+        if (turned) { turning.c.spin?.(da); onVolume(da / (2 * Math.PI) * .6); lastBusy = performance.now(); wake(); }
+        return;
+      }
+      const h = hit(e);
+      hover = h;
+      el.style.cursor = h ? 'pointer' : '';
+      light(h?.c.obj || null); showTip(h, e);
+      if (h) wake();
+    });
+    el.addEventListener('pointerleave', leaveHand);
+    el.addEventListener('click', e => {
+      const h = hit(e);
+      if (!h || !dev) return;
+      e.stopPropagation();                      // a press on the player is not a click that leaves focus
+      if (turned || !h.action) { turned = false; return; }   // that was a turn, not a press
+      h.c.press?.(); if (roomOn) room.pressed();
+      lastBusy = performance.now(); wake();
+      if (h.action === 'vol+' || h.action === 'vol-') { onVolume(h.action === 'vol+' ? .05 : -.05); return; }
+      if (h.action === 'lid') {
+        if (dev.setLid?.(!dev.lidOpen)) onAction(dev.lidOpen ? 'pause' : 'play', h.action);
+        return;
+      }
+      if ((h.action === 'toggle' || h.action === 'play') && dev.lidOpen) { dev.setLid(false); onAction('play', h.action); return; }
+      onAction(h.action, h.action);
+    });
+  };
+  handOn(canvas);
 
   function dispose(obj) {
     obj.traverse(o => {
@@ -277,19 +307,21 @@ export function createStage(host) {
     async show(name, track = null, color) {
       if (!BUILDERS[name]) name = 'turntable';
       if (name === style && dev) return;
-      style = name;
+      style = name; song = { track, color };
+      if (roomOn) { roomOn = false; room.detach(); }
       building = true;
       const next = await get(name);
       if (style !== name) return;              // another era was picked while this one was building
-      building = false; if (early) { ({ track, color } = early); early = null; }
+      building = false; if (early) { ({ track, color } = early); early = null; song = { track, color }; }
       if (dev && dev !== next) { dev.setPlaying(false); scene.remove(dev.root); }
       dev = next; scene.add(dev.root); dev.setVolume?.(vol);
       if (track) { dev.place(track, color); dev.setPlaying(want); } else if (dev.loaded) dev.eject?.();
-      size(); wake();
+      size(); wake(); openRoom();
       warmTheRest();
     },
     // The song goes in: the old media comes out while the new one is brought in, like a hand trading one for another.
     insert(track, color) {
+      song = { track, color }; if (roomOn) room.setSong(track, color);
       if (!dev) { early = { track, color }; return Promise.resolve(); }   // the player is still being built: it will be there already
       if (building) early = { track, color };   // the next era's player is on its way and should hold this one too
       return new Promise(res => {
@@ -298,10 +330,16 @@ export function createStage(host) {
         lastBusy = performance.now(); wake();
       });
     },
-    eject() { early = null; if (building) early = { track: null }; dev?.eject?.(); wake(); },
+    eject() { song = { track: null }; if (roomOn) room.setSong(null); early = null; if (building) early = { track: null }; dev?.eject?.(); wake(); },
     setPlaying(on) { want = !!on; if (dev && !dev.busy) dev.setPlaying(want); wake(); },
     setLcd(text) { dev?.setLcd?.(text); },
-    setProgress(f, ms) { dev?.setProgress?.(f, ms); },
+    setProgress(f, at) { if (Number.isFinite(at)) ms = at; dev?.setProgress?.(f, at); },
+    // the room is loaded before it is walked into, so there is no wait inside
+    prepareRoom() { if (roomBad) return null; try { if (!room) { room = roomView(document.getElementById('library') || document.body); handOn(room.canvas); room.showWords(wordsOn); } return room.load(ROOM_OF[style]).catch(() => false); } catch { roomBad = true; return null; } },
+    get roomOpen() { return roomOn; },
+    setLyrics(l) { lyrics = l; room?.setLyrics(l); wake(); },
+    setNext(track, color) { nextUp = [track, color]; if (roomOn) { room.setNext(track, color); wake(); } },
+    showWords(on) { wordsOn = !!on; room?.showWords(wordsOn); wake(); },
     // the level shows on the player's own slider, knobs or dial
     setVolume(v) { vol = clamp(v); dev?.setVolume?.(vol); wake(); },
     thud(k) { api.thud(k); wake(); },
@@ -316,12 +354,13 @@ export function createStage(host) {
     // For frame-by-frame checks: run the player forward by `sec` in small steps and draw once.
     advance(sec, step = 1 / 60) {
       if (!dev || !frameFit) return;
+      if (roomOn) { for (let t = 0; t < sec; t += step) { dev.update(step, performance.now() / 1000 + t, api); room.draw(step, ms); } return; }
       for (let t = 0; t < sec; t += step) { dev.update(step, performance.now() / 1000 + t, api); spring(S.face, inFocus() ? 1 : -1, step, .8, .85); spring(S.sag, 0, step, 3.2, .35); }
       dev.body.position.y = S.sag.x * .25;
       const yaw = dev.view.yaw * S.face.x, pitch = dev.view.pitch, { R, look } = frameFit;
       camera.position.set(look.x + Math.sin(yaw) * Math.cos(pitch) * R, look.y + Math.sin(pitch) * R, look.z + Math.cos(yaw) * Math.cos(pitch) * R);
       camera.lookAt(look); renderer.render(scene, camera);
     },
-    destroy() { cancelAnimationFrame(raf); ro?.disconnect(); document.removeEventListener('visibilitychange', wake); cache.forEach(p => p.then(d => dispose(d.root))); renderer.dispose(); canvas.remove(); },
+    destroy() { room?.destroy(); cancelAnimationFrame(raf); ro?.disconnect(); document.removeEventListener('visibilitychange', wake); cache.forEach(p => p.then(d => dispose(d.root))); renderer.dispose(); canvas.remove(); },
   };
 }

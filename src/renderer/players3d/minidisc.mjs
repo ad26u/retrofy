@@ -1,7 +1,7 @@
 // Tokyo: a MiniDisc deck cut from one block of aluminium, with a slot and a glowing display behind smoked glass.
 // The disc pops out, the next one is lined up with the slot and slides home; the songs before it lie on top.
 import * as K from './pro.mjs';
-const { THREE, RoundedBoxGeometry, TAU, V, std, phy, clamp, ease, rnd, rr, circ, ext, slab, lathe, inn, polar, put, grp, many, tube, tex, live, print, FLAT, F, brush, walnut, rainbow, icon, line, label, shortTime, spring, pushButton, changer, player, volumeOnly, titleOf, artistOf, lerp3, bez, eio, eout, seg } = K;
+const { THREE, RoundedBoxGeometry, TAU, V, std, phy, clamp, ease, rnd, rr, circ, ext, slab, lathe, inn, polar, put, grp, many, tube, tex, live, print, FLAT, F, brush, wood, rainbow, icon, line, label, shortTime, spring, pushButton, changer, player, volumeOnly, titleOf, artistOf, lerp3, bez, eio, eout, seg } = K;
 
 export function build() {
   const root = new THREE.Group(), body = grp(root), br = brush();

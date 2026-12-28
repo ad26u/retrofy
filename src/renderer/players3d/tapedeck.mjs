@@ -1,7 +1,7 @@
 // Y2K: a see-through violet boombox with two chrome speakers, piano keys and a door that pops open.
 // STOP goes down, the door tips out, the old tape lifts away, the next one drops in and the door carries it home.
 import * as K from './pro.mjs';
-const { THREE, RoundedBoxGeometry, TAU, V, std, phy, clamp, ease, rnd, rr, circ, ext, slab, lathe, inn, polar, put, grp, many, tube, tex, live, print, FLAT, F, brush, walnut, rainbow, icon, line, label, shortTime, spring, pushButton, changer, player, volumeOnly, titleOf, artistOf, lerp3, bez, eio, eout, seg } = K;
+const { THREE, RoundedBoxGeometry, TAU, V, std, phy, clamp, ease, rnd, rr, circ, ext, slab, lathe, inn, polar, put, grp, many, tube, tex, live, print, FLAT, F, brush, wood, rainbow, icon, line, label, shortTime, spring, pushButton, changer, player, volumeOnly, titleOf, artistOf, lerp3, bez, eio, eout, seg } = K;
 
 export function build() {
   const root = new THREE.Group(), body = grp(root), W = 40, H = 17, D = 10, CY = 1.2 + H / 2, FZ = D / 2;
@@ -99,7 +99,7 @@ export function build() {
   controls.push({ obj: door, action: 'lid', label: 'Open or close the door', press() {}, update() {} }, ...knobs.map(k => volumeOnly(k, 'Volume · turn it')));
   const dS = { x: 0, v: 0 }; let sp = 0;
   return player({
-    root, body, ch, controls, lid: true, hum: true, seatPoint: V(0, dy, FZ + 1), view: { look: [0, 11.4, 0], dist: 74, yaw: -.42, pitch: .2, foot: [40, 12] },
+    root, body, ch, controls, parts: { door }, lid: true, hum: true, seatPoint: V(0, dy, FZ + 1), view: { look: [0, 11.4, 0], dist: 74, yaw: -.42, pitch: .2, foot: [40, 12] },
     update(dt, t, s) {
       playing = s.play; spring(dS, s.open, dt, s.open ? 2.6 : 3.2, s.open ? .45 : .62); door.rotation.x = .5 * Math.max(-.02, dS.x);   // pops past its stop, shuts with a small bounce
       sp = ease(sp, 4, s.play ? 1 : 0, dt); const m = ch.now; m.reels.forEach(r => { r.rotation.z -= dt * 2.6 * sp; }); m.spools[0].scale.setScalar(1.95 - s.prog * .85); m.spools[1].scale.setScalar(1.1 + s.prog * .85);

@@ -8,11 +8,6 @@ const { THREE, RoundedBoxGeometry, TAU, std, phy, rr, ext, slab, lathe, inn, put
 const cache = new Map(), once = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };   // kept for the app's life
 const makers = {}; const maker = t => makers[t] || (makers[t] = caseMaker(t));
 
-const pine = () => once('pine', () => tex(1024, 512, (g, w, h) => {
-  g.fillStyle = '#c98f52'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 520; i++) { const y = rnd(0, h), k = rnd() < .62, p = rnd(0, 6), a = rnd(1, 9); g.strokeStyle = k ? `rgba(110,62,24,${rnd(.05, .26)})` : `rgba(255,220,164,${rnd(.06, .24)})`; g.lineWidth = rnd(.6, 3.4); g.beginPath(); for (let x = 0; x <= w; x += 24) g.lineTo(x, y + Math.sin(x * .007 + p) * a); g.stroke(); }
-  for (let i = 0; i < 4; i++) { const x = rnd(60, w - 60), y = rnd(30, h - 30); for (let r = 20; r > 2; r -= 2.4) { g.strokeStyle = `rgba(84,42,14,${.1 + (20 - r) * .02})`; g.lineWidth = 1.8; g.beginPath(); g.ellipse(x, y, r * 2, r * .7, .1, 0, 7); g.stroke(); } }
-}, { rep: [1 / 34, 1 / 16] }));
 const card = () => once('card', () => tex(512, 512, (g, w, h) => { g.fillStyle = '#cfa46b'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 6) { g.fillStyle = `rgba(110,70,25,${x % 12 ? .03 : .08})`; g.fillRect(x, 0, 3, h); } for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '70,42,12' : '255,235,200'},${rnd(.03, .12)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 5), 1.4); } }, { rep: [1 / 20, 1 / 20] }));
 
 // The label on the front: the playlist's name and how many songs it holds.
@@ -37,7 +32,7 @@ const TINTS = ['#ff6fcf', '#5fd4ff', '#9fe86a', '#ffc25c', '#ae90ff'], STANDINS 
 function box(theme, tint) {
   const g = new THREE.Group(), W = 34;
   if (theme === 'vinyls') {
-    const D = 30, H = 15, wood = once('pineM', () => phy({ map: pine(), roughness: .55, clearcoat: .18, clearcoatRoughness: .4 })), end = once('pineE', () => std({ color: 0xa86f38, roughness: .7 })), iron = once('iron', () => std({ color: 0x33302d, metalness: .9, roughness: .38 }));
+    const D = 30, H = 15, wood = once('pineM', () => phy({ ...K.wood('pine', { rep: [1 / 34, 1 / 34], depth: .9 }), roughness: 1, clearcoat: .1, clearcoatRoughness: .4 })), end = once('pineE', () => std({ color: 0xa86f38, roughness: .7 })), iron = once('iron', () => std({ color: 0x33302d, metalness: .9, roughness: .38 }));
     const slat = (w, x, y, z, ry, h = 4.2) => { const q = grp(g, [x, y, z]); q.rotation.y = ry; put(q, ext(rr(w, h, .5), 1.1, .28, 4, 6).translate(0, 0, -.55), wood); };
     [2.5, 7.4, 12.3].forEach(y => { slat(W, 0, y, D / 2, 0); slat(W, 0, y, -D / 2, 0); slat(D - 1.2, W / 2 - .55, y, 0, Math.PI / 2); slat(D - 1.2, -W / 2 + .55, y, 0, Math.PI / 2); });
     for (const x of [-1, 1]) for (const z of [-1, 1]) put(g, new RoundedBoxGeometry(2, H - .4, 2, 3, .3), end, [x * (W / 2 - 2), H / 2, z * (D / 2 - 1.6)]);

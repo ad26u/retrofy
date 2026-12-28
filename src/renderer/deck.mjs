@@ -53,6 +53,11 @@ function realDeck(el, stage) {
     set onVolume(fn) { stage.onVolume = fn; },
     say(text) { stage.say?.(text); },
     setVolume(v) { stage.setVolume?.(v); },
+    // the room (focus): the words on its wall and the next song on its pile
+    prepareRoom() { return stage.prepareRoom?.() || null; },
+    setLyrics(l) { stage.setLyrics?.(l); },
+    setNext(t) { stage.setNext?.(t || null, t ? colour(t) : undefined); },
+    showWords(on) { stage.showWords?.(on); },
   };
 }
 
@@ -70,7 +75,7 @@ function drawnDeck(el) {
     realtime: false,
     set onAction(fn) {},
     set onVolume(fn) {},
-    say() {}, setVolume() {},
+    say() {}, setVolume() {}, prepareRoom() { return null; }, setLyrics() {}, setNext() {}, showWords() {},
     get style() { return style; },
     setStyle(name) {
       const next = THEME_OF[name] ? name : 'turntable';

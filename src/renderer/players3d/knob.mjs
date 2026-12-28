@@ -1,7 +1,7 @@
 // The volume knob that stands next to the player, one look per era, with a lit ring for the level.
 // Turn it by dragging (up or around), with the mouse wheel, or with the arrow keys once it has focus.
 import * as K from './pro.mjs';
-const { THREE, RoundedBoxGeometry, TAU, std, phy, lathe, inn, polar, put, grp, many, slab, print, walnut, brush, studio, icon, FLAT, F } = K;
+const { THREE, RoundedBoxGeometry, TAU, std, phy, lathe, inn, polar, put, grp, many, slab, print, wood, brush, studio, icon, FLAT, F } = K;
 
 const A0 = Math.PI * 1.25, SWEEP = Math.PI * 1.5;   // the dial runs from about 7 o'clock round to 5 o'clock
 const RING = { vinyls: 0xff9d2e, y2k: 0xff4fc8, aero: 0x1fa2ff, tokyo: 0xe0301c, ipod: 0x1a8cff };
@@ -21,7 +21,7 @@ function buildKnob(theme) {
   const grip = (r, h, y, n, m) => many(kn, new THREE.CylinderGeometry(.13, .13, h, 6), m, n, (o, i) => { const a = i / n * TAU; o.position.set(Math.cos(a) * r, y, Math.sin(a) * r); }, true);
   const mark = (y, z, len = 2.6) => put(kn, new RoundedBoxGeometry(.6, .3, len, 3, .14), new THREE.MeshBasicMaterial({ color: ringCol, toneMapped: false }), [0, y, z], null, false);
   if (theme === 'vinyls') {
-    const w = walnut(); base(phy({ ...w, bumpScale: .5, roughness: .44, clearcoat: .4, clearcoatRoughness: .25 }), std({ color: 0xd9ab58, metalness: 1, roughness: .2 })); ticks(0xe8d2a4); const b = spun(0xe2b765);
+    const w = wood('walnut', { rep: [1 / 30, 1 / 30], depth: .5 }); base(phy({ ...w, roughness: .8, clearcoat: .4, clearcoatRoughness: .25 }), std({ color: 0xd9ab58, metalness: 1, roughness: .2 })); ticks(0xe8d2a4); const b = spun(0xe2b765);
     put(kn, lathe([[0, 0], [7.6, 0], [7.6, .7], [7.1, 1], [6.8, 1.1], [6.8, 5.4], [6.5, 5.9], [6, 6.1], [5.7, 5.9], [0, 5.8]], 128), b); grip(6.82, 4, 3.2, 72, b); mark(6.05, -4.2);
   } else if (theme === 'y2k') {
     base(phy({ color: 0xcdb8ff, roughness: .1, clearcoat: 1 }), chrome); ticks(0x5b3bb0);
@@ -84,6 +84,7 @@ export function createKnob(host, { onTurn = () => {} } = {}) {
     });
   }
   new ResizeObserver(() => { size(); draw(); }).observe(host);
+  K.onPhoto(draw);
 
   // ---------- your hand ----------
   let drag = null;

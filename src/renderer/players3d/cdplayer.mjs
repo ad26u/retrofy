@@ -1,7 +1,7 @@
 // Aero: a glossy white and aqua portable CD player with a clear dome lid and earphones plugged in.
 // The lid pops up, the old disc floats off, the new one settles on the spindle, and the lid clicks shut over it.
 import * as K from './pro.mjs';
-const { THREE, RoundedBoxGeometry, TAU, V, std, phy, clamp, ease, rnd, rr, circ, ext, slab, lathe, inn, polar, put, grp, many, tube, tex, live, print, FLAT, F, brush, walnut, rainbow, icon, line, label, shortTime, spring, pushButton, changer, player, volumeOnly, titleOf, artistOf, lerp3, bez, eio, eout, seg } = K;
+const { THREE, RoundedBoxGeometry, TAU, V, std, phy, clamp, ease, rnd, rr, circ, ext, slab, lathe, inn, polar, put, grp, many, tube, tex, live, print, FLAT, F, brush, wood, rainbow, icon, line, label, shortTime, spring, pushButton, changer, player, volumeOnly, titleOf, artistOf, lerp3, bez, eio, eout, seg } = K;
 
 export function build() {
   const root = new THREE.Group(), body = grp(root);
@@ -75,7 +75,7 @@ export function build() {
     lcd.t.needsUpdate = true;
   };
   return player({
-    root, body, ch, controls, lid: true, seatPoint: V(0, Y0, CZ), view: { look: [2, 3, 1.4], dist: 88, yaw: -.4, pitch: .7, foot: [31, 34], cool: true },
+    root, body, ch, controls, parts: { hinge }, lid: true, seatPoint: V(0, Y0, CZ), view: { look: [2, 3, 1.4], dist: 88, yaw: -.4, pitch: .7, foot: [31, 34], cool: true },
     update(dt, t, s) {
       spring(lS, s.open, dt, s.open ? 2.1 : 2.8, s.open ? .5 : .64); hinge.rotation.x = -1.2 * Math.max(-.004, lS.x);
       sp = ease(sp, 2, s.play ? 1 : 0, dt); const d = ch.now.spin; d.rotation.y -= sp * 8 * dt;
