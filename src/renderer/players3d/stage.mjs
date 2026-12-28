@@ -100,9 +100,13 @@ export function createStage(host, { roomView = createRoomView } = {}) {
 
   // the room next door is made ready while you are still at the shelf
   let aheadT = 0;
+  function lookIn() {   // one picture with the player in it, so its own pieces are known there too
+    scene.remove(dev.root); room.attach(dev);
+    try { room.setSong(song.track, song.color); room.setNext(...(nextUp || [null])); if (before) room.setLast(...before); room.draw(0, ms); } finally { room.detach(); scene.add(dev.root); wake(); }
+  }
   function ahead() {
     clearTimeout(aheadT); const name = style;
-    aheadT = setTimeout(() => idle(async () => { if (style !== name || inFocus() || document.hidden) return; try { if (await self.prepareRoom()) await room.warm?.(); } catch { /* it is made ready on the way in, then */ } }), 1200);
+    aheadT = setTimeout(() => idle(async () => { if (style !== name || inFocus() || document.hidden) return; try { if (!(await self.prepareRoom())) return; await room.warm?.(); if (room.warm && style === name && dev && !dev.busy && !roomOn && !inFocus()) lookIn(); } catch { /* it is made ready on the way in, then */ } }), 1200);
   }
   // in the room the song is changed by the room itself: out of the player, into its sleeve, onto the pile, and the next one in
   function changeInRoom(track, color) {
