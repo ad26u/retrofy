@@ -34,10 +34,9 @@ function createWindowManager({ BrowserWindow, screen, settings, preload, rendere
     guard(main.webContents);
     if (onConsole) main.webContents.on('console-message', onConsole);
     const fitZoom = () => { const [w, h] = main.getContentSize?.() || [1280, 800]; main.webContents.setZoomFactor?.(uiZoom(w, h)); };
-    main.on('resize', fitZoom);
     let keep = null;
     const remember = () => { clearTimeout(keep); keep = setTimeout(() => { if (alive(main) && !main.isFullScreen?.() && !main.isMinimized?.() && !main.isMaximized?.() && main.getBounds) settings.setMainBounds?.(main.getBounds()); }, 400); };
-    main.on('moved', remember); main.on('move', remember); main.on('resize', remember);
+    main.on('moved', remember); main.on('move', remember); main.on('resize', () => { fitZoom(); remember(); });
     main.on('show', fitZoom);   // the mini player shares the page zoom (same origin), so set it again on return
     main.webContents.on('did-finish-load', fitZoom);
     main.loadFile(path.join(rendererDir, 'index.html'));
