@@ -27,7 +27,7 @@ def ipod():
     twigs(R,(-230,-120,130),(4,34,34))
     area((-40,-190,120),(0,10,15),170,120,(.50,.64,1)); area((40,-120,30),(5,0,8),70,60,(1,.8,.6),size_y=18)
     area((-44,-60,92),(-36,18,18),12,70,(1,.9,.75),spread=rad(30)).visible_glossy=False
-    camera((0,-192,62),(0,20,27),44,f=8,focus=(6,4,16)); R.look=(-.55,'AgX - Medium High Contrast'); R.words=(-57,73,62,44); rest(R); return R
+    camera((0,-192,62),(0,20,27),44,f=8,focus=(6,4,16)); R.look=(-.55,'AgX - Medium High Contrast'); R.words=(-57,69,62,44); rest(R); return R
 def y2k():
     R=Room(); base((.05,.02,.12),.4)
     wall,_,_=photo('wall','beige_wall_001',150,hsv=(.5,.0,1.1),tint=H2('#a78cf0'),nor=1.4,radd=.05); card(700,400,wall,at=(0,44,0),rot=(rad(90),0,0))
@@ -48,7 +48,7 @@ def y2k():
     sun((-200,-150,175),(-20,42,50),9,2600,(.22,.45,1),[(0,i*5.4,190,3) for i in range(-13,14)]+[(x,0,3,150) for x in (-52,0,52)],54)
     area((-52,-95,70),(-36,18,18),26,100,(1,.93,1),spread=rad(34)).visible_glossy=False; area((40,-160,120),(5,10,10),120,260,(1,.62,.86)); area((-60,-130,30),(10,0,6),80,120,(.5,.6,1),size_y=18); area((5,41,-3),(5,44.5,30),270,90,(1,.1,.5),size_y=3)
     gltf('potted_plant_04',(-56,33,0),.8,.6)
-    camera((0,-192,62),(0,20,27),44,f=8,focus=(6,4,14)); R.look=(.1,'AgX - Medium High Contrast'); R.words=(-57,73,62,44); rest(R); return R
+    camera((0,-192,62),(0,20,27),44,f=8,focus=(6,4,14)); R.look=(.1,'AgX - Medium High Contrast'); R.words=(-57,69,62,44); rest(R); return R
 def aero():
     R=Room(); base((.20,.42,.80),.3)
     wall=mat('wall',color=(.5,.8,.9),rough=.55); n=N(wall); tc=n.add('ShaderNodeTexCoord'); sx=n.add('ShaderNodeSeparateXYZ',{0:tc.outputs['Object']}); r=n.add('ShaderNodeValToRGB',{0:n.add('ShaderNodeMapRange',{0:sx.outputs[1],1:0,2:8}).outputs[0]}); r.color_ramp.elements[0].color=(.16,.50,.60,1); r.color_ramp.elements[1].color=(.03,.20,.46,1); n.to(r.outputs[0],'Base Color'); card(700,400,wall,at=(0,46,0),rot=(rad(90),0,0))
@@ -75,7 +75,7 @@ def aero():
         for o,l,q,f in R.leaves: k=math.sin(u+f*.35)-math.sin(f*.35)+.4*(math.sin(2*u+f)-math.sin(f)); o.location=(l[0]+k*.42,l[1]+k*.12,l[2]); o.rotation_euler=(q[0],q[1],q[2]+k*.10)
     R.sway=sway
     area((60,-190,120),(0,10,10),170,110,(.40,.72,1)); area((-60,-130,30),(10,0,6),80,120,(.8,.95,1),size_y=18); area((5,43,-3),(5,46.5,30),270,70,(.2,.9,1),size_y=3); area((-44,-60,92),(-36,18,18),12,80,(1,.95,.88),spread=rad(30)).visible_glossy=False
-    camera((0,-192,64),(0,20,26.5),44,f=8,focus=(6,2,12)); R.look=(-.6,'AgX - Medium High Contrast'); R.words=(-57,73,62,46); rest(R); return R
+    camera((0,-192,64),(0,20,26.5),44,f=8,focus=(6,2,12)); R.look=(-.6,'AgX - Medium High Contrast'); R.words=(-57,69,62,46); rest(R); return R
 def tokyo():
     R=Room(); rooms.city(); base((.05,.07,.16),.35)
     ct=mat('city',color=(0,0,0)); n=N(ct); i=n.add('ShaderNodeTexImage',image=img(T+'city.png')); n.to(i.outputs[0],'Emission Color'); n.b.inputs['Emission Strength'].default_value=2.6; R.city=card(640,320,ct,at=(0,330,86),rot=(rad(90),0,0))
@@ -101,5 +101,5 @@ def tokyo():
     lathe(rings,paper,parent=b,n=128); lathe([(0,0),(6.4,0),(6.4,2),(5.4,2.7),(0,2.7)],mat('lb',color=(.012,.01,.01),rough=.3,coat=.5),parent=b); lathe([(0,29.4),(5,29.4),(5.2,30.6),(3.4,30.8),(3.3,30),(0,30)],mat('lb2',color=(.012,.01,.01),rough=.3,coat=.5),parent=b)
     gltf('potted_plant_04',(-56,29,0),.75,1.1)
     area((-52,-95,70),(-36,16,18),26,210,(1,.90,.78),spread=rad(34)).visible_glossy=False; area((-140,-110,110),(0,10,10),60,520,(.45,.62,1)); area((60,-170,90),(5,5,10),90,330,(1,.66,.42)); area((-30,150,120),(-10,42,50),200,1500,(.50,.58,1)); area((-70,-170,60),(-30,10,16),70,520,(1,.80,.64)).visible_glossy=False
-    camera((0,-192,60),(0,20,27),44,f=5.6,focus=(4,4,14)); R.look=(.1,'AgX - Medium High Contrast'); R.words=(-57,73,62,41.5); rest(R); return R
+    camera((0,-192,60),(0,20,27),44,f=5.6,focus=(4,4,14)); R.look=(.1,'AgX - Medium High Contrast'); R.words=(-57,69,62,41.5); rest(R); return R
 ALL=dict(vinyls=vinyls,y2k=y2k,aero=aero,tokyo=tokyo,ipod=ipod)

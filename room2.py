@@ -32,7 +32,7 @@ def show(o,on):
     for k in kids(o): k.hide_render=not on
 def sleeve(name,cover,th=.38,m=None,rough=.34,w=31.4,r=.12):
     g=empty(); g.name='sleeve_'+name; slab(w,w,th,m or D.materials.get('paper') or mat('paper',color=(.75,.72,.66),rough=.7),r,.08,parent=g)
-    c=card(w-.1,w-.1,picture('cv_'+name,T+cover,rough=rough,coat=.25,coatr=.2),at=(0,0,th+.005),parent=g); c.name='cover_'+name; return g,c
+    c=card(w-.1,w-.1,picture('cv_'+name,T+cover,rough=max(.55,rough),coat=0,spec=.22),at=(0,0,th+.005),parent=g); c.name='cover_'+name; return g,c
 def songs(R,files,now,nxt,off,pile=(58,-3),turn=-13,th=.38,n=9,w=31.4,**k):
     """the songs in the room: the next one, the one on, the one after, and the pile of those that are over"""
     R.now,R.next,R.off=now,nxt,off; R.sleeves={a:sleeve(a,f,th,w=w,**k) for a,f in zip(('now','next','new'),files)}
@@ -109,4 +109,4 @@ def vinyls():
     area((-20,-190,140),(0,20,20),180,230,(1,.70,.46)); area((-60,-130,34),(10,0,6),80,190,(1,.80,.60),size_y=18); area((5,39,-3),(5,42.5,30),270,85,(1,.52,.22),size_y=3)
     # a small picture light on the ledge, as a gallery would have
     area((-44,-60,92),(-36,18,18),12,95,(1,.86,.66),spread=rad(30)).visible_glossy=False
-    camera((0,-192,62),(0,20,27),44,f=8,focus=(4,4,14)); R.look=(0,'AgX - Medium High Contrast'); R.words=(-57,73,62,42); rest(R); return R
+    camera((0,-192,62),(0,20,27),44,f=8,focus=(4,4,14)); R.look=(0,'AgX - Medium High Contrast'); R.words=(-57,69,62,42); rest(R); return R
