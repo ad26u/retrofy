@@ -88,7 +88,9 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
   const base = wet => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { B: tB, W: tW, D: T(), rect, lean, avg: { value: new THREE.Color(.3, .3, .3) }, hov: { value: new THREE.Vector4(-1, -1, 1, 1) }, hk: F(0), press: F(0), seed: F(0), blur: F(0),
       ...(wet ? { city: T(), sheet: { value: sheetT }, wipe: { value: wipe.t }, eye: { value: new THREE.Vector3() }, right: { value: new THREE.Vector3() }, up: { value: new THREE.Vector3() }, fwd: { value: new THREE.Vector3() }, tanv: { value: new THREE.Vector2() }, pane: V4(), time: F(20), wet: F(.8), said: F(1), flash: F(0) } : {}) },
     vertexShader: FULL, fragmentShader: `${LAY} uniform sampler2D D;uniform vec2 lean;uniform vec3 avg;uniform vec4 hov;uniform float hk,press,seed,blur;${wet ? RAIN : ''}
-      vec3 seen(vec2 o){vec2 u=o;for(int i=0;i<3;i++)u=o-lean*(texture2D(D,clamp(u,0.,1.)).r-.33);u=clamp(u,0.,1.);
+      float deep(vec2 u){return max(.292,texture2D(D,clamp(u,0.,1.)).r);}
+      vec3 seen(vec2 o){vec2 u=o;if(dot(lean,lean)>1e-9){float d=.52,q=.52;for(int i=0;i<16;i++){q=d;d-=.0145;u=o-lean*(d-.33);if(deep(u)>=d)break;}for(int i=0;i<4;i++){float m=(d+q)*.5;if(deep(o-lean*(m-.33))>=m)d=m;else q=m;}u=o-lean*(d-.33);}u=clamp(u,0.,1.);   // the nearest thing on this line of sight, so nothing is seen twice
+       
         vec4 k=texture2D(B,u);vec3 b=k.rgb,c=b+(texture2D(W,u).rgb-b)*lay(avg);${wet ? 'if(k.a<.996&&u.y>.25)c+=(1.-k.a)*rainy(u);' : ''}return c;}
       void main(){vec2 u=spot();vec3 c;if(blur>.0005){c=vec3(0.);for(int i=0;i<13;i++)c+=seen(u+vec2(blur*(float(i)/12.-.5),0.));c/=13.;}else c=seen(u);
         vec2 q=(u-hov.xy)/hov.zw;float h=smoothstep(1.25,.55,length(q));c*=1.+h*(hk*.22-press*.3);c+=h*hk*vec3(.035,.045,.06);
@@ -321,7 +323,7 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
       if (flow > 0) { if (info.loop) loop(clips.loop, info.loop, dt * flow, 'lon', 'lf'); if (info.light) loop(clips.light, info.light, dt * flow, 'gon', 'gf'); }
       const lk = lamp.k; lamp.k += Math.sign(lamp.on - lamp.k) * Math.min(Math.abs(lamp.on - lamp.k), dt / .28); if (lk !== lamp.k) stale = true;
       compose(); hue.now.lerp(hue.to, 1 - Math.exp(-dt * 3)); const u = baseM.uniforms; u.avg.value.copy(hue.now);
-      const w = write(ms, dt), still = sw ? 0 : 1, lx = -mouse.x * .075 * still, ly = -mouse.y * .04 * still, e = Math.min(1, dt * (sw ? 14 : 4)), dx = lx - lean.value.x, dy = ly - lean.value.y;
+      const w = write(ms, dt), still = sw ? 0 : 1, lx = -mouse.x * .05 * still, ly = -mouse.y * .025 * still, e = Math.min(1, dt * (sw ? 14 : 4)), dx = lx - lean.value.x, dy = ly - lean.value.y;
       own.x += (lx - own.x) * e; own.y += (ly - own.y) * e; lean.value.set(own.x + in_.k * .55, own.y); u.blur.value = Math.min(.09, Math.abs(in_.v) * .022);
       hov.k += (hov.on - hov.k) * Math.min(1, dt * 12); hov.press *= Math.pow(.002, dt); u.hk.value = hov.k; u.press.value = hov.press; seed = (seed + 7.13) % 100; u.seed.value = seed;
       if (baseM === wetM) { wipe.step(dt); u.time.value = 20 + clock; u.said.value = said.fade; u.wet.value = .72; flash *= Math.pow(.03, dt); if (sw && sw.frame === 20) flash = .55; u.flash.value = flash * (.7 + .3 * Math.sin(clock * 60)); }
