@@ -106,7 +106,7 @@ export function createStage(host, { roomView = createRoomView } = {}) {
   }
   function ahead() {
     clearTimeout(aheadT); const name = style;
-    aheadT = setTimeout(() => idle(async () => { if (style !== name || inFocus() || document.hidden) return; try { if (!(await self.prepareRoom())) return; await room.warm?.(); if (room.warm && style === name && dev && !dev.busy && !roomOn && !inFocus()) lookIn(); } catch { /* it is made ready on the way in, then */ } }), 1200);
+    aheadT = setTimeout(() => idle(async () => { if (style !== name || inFocus() || document.hidden) return; try { if (!(await self.prepareRoom())) return; await room.warm?.(); if (style === name) self.lookIn(); } catch { /* it is made ready on the way in, then */ } }), 1200);
   }
   // in the room the song is changed by the room itself: out of the player, into its sleeve, onto the pile, and the next one in
   function changeInRoom(track, color) {
@@ -358,6 +358,8 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     // the room is loaded before it is walked into, so there is no wait inside
     prepareRoom() { if (roomBad) return null; try { if (!room) { room = roomView(document.getElementById('library') || document.body); handOn(room.canvas); room.showWords(wordsOn); } return room.load(ROOM_OF[style]).catch(() => false); } catch { roomBad = true; return null; } },
     get roomOpen() { return roomOn; },
+    // one picture of the room at the window's size, before anyone sees it
+    lookIn() { if (room?.ready && room.warm && dev && !dev.busy && !building && !roomOn && !inFocus()) lookIn(); },
     // you come in from the side; `sec` is how long the way is
     comeIn(sec) { if (!roomOn) return; const t0 = performance.now(); let was = 1; const go = () => { const u = clamp((performance.now() - t0) / 1000 / sec), k = (1 - u) ** 3; if (!roomOn) return; room.slide(u >= 1 ? 0 : k, u >= 1 ? 0 : (was - k) * 60); was = k; wake(); if (u < 1) requestAnimationFrame(go); }; go(); },
     setLyrics(l) { lyrics = l; room?.setLyrics(l); wake(); },

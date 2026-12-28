@@ -220,13 +220,14 @@ function setFocus(on) {
   $('focus-btn').setAttribute('aria-pressed', String(on));
   const room = on ? deck.prepareRoom() : null;     // the room is made ready while the window goes full screen
   roomReady = false;
-  const walkIn = () => Promise.race([room || Promise.resolve(false), new Promise(r => setTimeout(r, 2500))]).then(ok => { roomReady = !!ok; return glide(true); }).then(refreshNext);
+  const inside = Promise.race([room || Promise.resolve(false), new Promise(r => setTimeout(r, 2500))]);
+  const walkIn = () => inside.then(ok => { roomReady = !!ok; return glide(true); }).then(refreshNext);
   const fs = document.documentElement.requestFullscreen && document.exitFullscreen;
   if (on) {
     if (fs && !document.fullscreenElement) {
       const ready = settled();
       try { document.documentElement.requestFullscreen().catch(() => {}); } catch {}
-      ready.then(calm).then(walkIn);
+      ready.then(() => inside).then(() => { try { deck.lookIn(); } catch {} }).then(calm).then(walkIn);
     } else if (room) walkIn(); else { glide(true); refreshNext(); }
   } else {
     glide(false).then(() => { try { if (fs && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch {} });
