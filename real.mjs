@@ -11,7 +11,7 @@ const st=()=>ev(`(async()=>{const s=await window.aero.player.state().catch(e=>({
 await send('Runtime.enable'); const before=await st(); console.log('before',before); const b=JSON.parse(before||'null');
 if(b&&b.play){console.log('something is playing: left alone');process.exit()}
 const eras=(process.argv[2]||'vinyls,ipod').split(','); const orig=await ev('document.body.dataset.theme');
-const v=await ev(`window.aero.player.volume(4).then(r=>'set '+JSON.stringify(r)).catch(e=>'ERR '+e)`); console.log('vol',v); if(/ERR/.test(v)&&process.argv[3]!=='loud'){console.log('cannot make it quiet first: stopped');process.exit()}
+const v=await ev(`window.aero.player.volume(4).then(r=>'set '+JSON.stringify(r)).catch(e=>'ERR '+e)`); console.log('vol',v); if(/ERR|error/.test(v)&&process.argv[3]!=='loud'){console.log('cannot make it quiet first: stopped');process.exit()}
 const click=i=>ev(`document.getElementById('${i}').click()`);
 for(const e of eras){
   await ev(`document.querySelector('#theme-menu [data-theme="${e}"]').click()`); await wait(5000);
