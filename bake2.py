@@ -44,7 +44,7 @@ def snap(b,w):
     f=lambda v,n,up: max(0,min(1,(math.ceil if up else math.floor)(v*n/16)*16/n)); return [f(b[0],w,0),f(b[1],H(w),0),f(b[2],w,1),f(b[3],H(w),1)]
 def seen(objs,pad):
     p=[w2c(sc,cam,o.matrix_world@Vector(c)) for o in objs if o.type=='MESH' for c in o.bound_box]; xs=[q.x for q in p]; ys=[1-q.y for q in p]; return [min(xs)-pad,min(ys)-pad*1.6,max(xs)+pad,max(ys)+pad*1.6]
-N_=round(R.len*60); CROP=snap([0,.16,1,1],WC) if 1 else None; info['swap']=dict(box=CROP,n=N_+1)
+N_=round(R.len*60); CROP=snap([0,0 if era in('vinyls','ipod') else .12,1,1],WC); info['swap']=dict(box=CROP,n=N_+1)
 lamp=[o for o in D.objects if o.type=='LIGHT' and o.data.name.split('.')[0] in('bulb','lv')]; glow=[m for m in D.materials if m.name.split('.')[0] in('opal','ball','washi','wax','neon')]
 if 'still' in what:
     room2.pose(R,None); shot('b',W,320,v=0); shot('w',W,320,v=.9)
@@ -69,11 +69,12 @@ if 'still' in what:
         for m,c,_,cl in links:
             i=m.node_tree.nodes['Principled BSDF'].inputs['Emission Color']; i.default_value=c; [m.node_tree.links.new(x,y) for x,y in cl]
 step=1 if not QUICK else 12
+if 'top' in what: what.append('swap'); OLD=os.path.join(OUT,'low'); os.makedirs(OLD,exist_ok=True); [os.replace(f'{OUT}/s{i:03d}{k}.png',f'{OLD}/s{i:03d}{k}.png') for i in range(98,165) for k in 'bw' if os.path.exists(f'{OUT}/s{i:03d}{k}.png') and not os.path.exists(f'{OLD}/s{i:03d}{k}.png')]   # the record rises out of the first cut
 if 'swap' in what:
     fr=[]; 
     for i in range(N_+1): fr.append(state(i/60))
     json.dump(fr,open(f'{OUT}/swap.json','w'),separators=(',',':'))
-    for i in range(0,N_+1,step): room2.pose(R,i/60); shot(f's{i:03d}b',WC,48,CROP,0); shot(f's{i:03d}w',WC,48,CROP,.9)
+    for i in [i for i in range(0,N_+1,step) if 'top' not in what or 98<=i<=164]: room2.pose(R,i/60); shot(f's{i:03d}b',WC,48,CROP,0); shot(f's{i:03d}w',WC,48,CROP,.9)
 if era=='vinyls':
     sw,li=room2.part(R,'part_swing'),room2.part(R,'part_lift'); YAW=[.03-1.446*i/99 for i in range(100)]; LIFT=[-.06,-.033,-.006,.0205]; bs=[]
     for y_ in YAW[::9]: sw.rotation_euler.z=y_; C.view_layer.update(); bs.append(seen(kids(sw),.02))
@@ -99,6 +100,6 @@ if hasattr(R,'sway'):   # the light on the wall, moving a little
     info['light']=dict(n=120,fps=12)
     if 'light' in what:
         room2.pose(R,None)
-        for i in range(0,120,step*2 if QUICK else 1): R.sway(i/120*2*math.pi); C.view_layer.update(); shot(f'g{i:03d}',int(640*(1 if not QUICK else .5))//16*16,160,None,0)
+        for i in range(0,120,step*2 if QUICK else 1): R.sway(i/120*2*math.pi); C.view_layer.update(); shot(f'h{i:03d}',int(640*(1 if not QUICK else .5))//16*16,160,None,.9)   # white covers, so the light on them moves too
         R.sway(0)
 json.dump(info,open(f'{OUT}/room.json','w'),separators=(',',':')); print('DONE',era,what,round(time.time()-T0),flush=True)

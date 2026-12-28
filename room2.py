@@ -29,7 +29,7 @@ def dup(o,par=None):
     for c in o.children: dup(c,q)
     return q
 def show(o,on):
-    for k in kids(o): k.hide_render=not on
+    for k in kids(o): k.hide_render=not on or bool(k.get('gone'))
 def sleeve(name,cover,th=.38,m=None,rough=.34,w=31.4,r=.12):
     g=empty(); g.name='sleeve_'+name; slab(w,w,th,m or D.materials.get('paper') or mat('paper',color=(.75,.72,.66),rough=.7),r,.08,parent=g)
     c=card(w-.1,w-.1,picture('cv_'+name,T+cover,rough=max(.55,rough),coat=0,spec=.22),at=(0,0,th+.005),parent=g); c.name='cover_'+name; return g,c
@@ -56,6 +56,7 @@ def songs(R,files,now,nxt,off,pile=(58,-3),turn=-13,th=.38,n=9,w=31.4,**k):
     random.seed(8); R.place=[P(pile[0]+random.uniform(-1,1),pile[1]+random.uniform(-1,1),(i-1)*(th+.04),0,0,turn+random.uniform(-5,5)) for i in range(n+1)]
     R.pile=[sleeve('p%d'%i,files[(i+2)%len(files)],th,w=w,**k) for i in range(n)]; R.top=R.pile[-1][1]
 def media(R,obj):
+    for k in kids(obj): k['gone']=k.hide_render
     C.view_layer.update(); R.home=obj.matrix_world.copy(); obj.parent=None; obj.matrix_world=R.home; R.a=obj; R.b=dup(obj); show(R.b,False); C.view_layer.update()
 def part(R,n): return next((o for o in R.dev[1] if o.name.split('.')[0]==n),None)
 OUT=33
