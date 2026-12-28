@@ -24,8 +24,9 @@ Z=Matrix(((1,0,0,0),(0,0,1,0),(0,-1,0,0),(0,0,0,1))); S1=Matrix.Diagonal((1/U,1/
 app=lambda v:[round(v.x/U,3),round(v.z/U,3),round(-v.y/U,3)]
 mat4=lambda M:[round(x,5) for row in (Z@S1@M@Z.inverted())[:3] for x in row]
 quad=lambda o:[app(o.matrix_world@o.data.vertices[i].co) for i in range(4)]
+OWN=Matrix.Scale(U,4) if era=='tokyo' else Matrix.Identity(4)   # the MiniDisc is modelled here, in this file's own units
 def state(t):
-    room2.pose(R,t); f=dict(q={k:quad(o) for k,o in covers.items()},a=None if R.a.hide_render else mat4(R.a.matrix_world)); f['b']=None if R.one or R.b.hide_render else mat4(R.b.matrix_world); return f
+    room2.pose(R,t); f=dict(q={k:quad(o) for k,o in covers.items()},a=None if R.a.hide_render else mat4(R.a.matrix_world@OWN)); f['b']=None if R.one or R.b.hide_render else mat4(R.b.matrix_world@OWN); return f
 x,t,wd,y=R.words; h=wd/2.4; mw=cam.matrix_world
 info=dict(cam=dict(pos=app(mw.translation),look=app(mw.translation+mw.to_quaternion()@Vector((0,0,-1))*10),hfov=math.degrees(cam.data.angle)),device=mat4(R.dev[0].matrix_world),words=[[x,t-h,-y],[x+wd,t-h,-y],[x+wd,t,-y],[x,t,-y]],rest=state(None),fps=60,len=R.len,size=[2560,1440])
 # ---------- rendering ----------
