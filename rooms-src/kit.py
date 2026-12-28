@@ -1,7 +1,7 @@
 # Workshop for the rooms: everything is given in cm; 1 Blender unit = 10 cm.
 import bpy, bmesh, math, os
 from mathutils import Vector, Matrix, Euler
-T='/home/claude/room/tex/'; U=.1; TAU=math.tau
+HERE=os.path.dirname(os.path.abspath(__file__)); T=HERE.replace('\\','/')+'/tex/'; U=.1; TAU=math.tau
 D=bpy.data; C=bpy.context
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -171,8 +171,20 @@ def words_uv(n,vec,x,top,width,file):
     return n.add('ShaderNodeTexImage',{'Vector':mp.outputs[0]},image=img(T+file,True),extension='CLIP')
 def case(cover,w,h,d,parent,at=(0,0,0),rot=0,spine=(.8,.8,.8),clear=None):
     """a clear case lying down, its cover facing up"""
-    q=empty(at,(0,0,rot),parent=parent); slab(w-.5,h-.5,d-.16,mat('spine',color=spine,rough=.4),.1,.04,at=(0,0,.08),parent=q); card(w-.7,h-.7,picture('case',T+cover+'.png',rough=.45),at=(0,0,d-.075),parent=q)
+    q=empty(at,(0,0,rot),parent=parent); slab(w-.5,h-.5,d-.16,mat('spine',color=spine,rough=.4),.1,.04,at=(0,0,.08),parent=q); card(w-.7,h-.7,picture('case',T+cover+'.jpg',rough=.45),at=(0,0,d-.075),parent=q)
     if clear: slab(w,h,d,clear,.25,.09,at=(0,0,0),parent=q)
     return q
 def base(world=(0,0,0),power=0):
     s=reset(); b=s.world.node_tree.nodes['Background']; b.inputs[0].default_value=(*world,1); b.inputs[1].default_value=power; return s
+def gpu():
+    """use the graphics card if there is one"""
+    p=C.preferences.addons['cycles'].preferences
+    for kind in ('HIP','OPTIX','CUDA','METAL'):
+        try: p.compute_device_type=kind
+        except Exception: continue
+        p.get_devices(); on=[d for d in p.devices if d.type==kind]
+        if on:
+            for d in p.devices: d.use=d.type==kind
+            if hasattr(p,'use_hiprt'): p.use_hiprt=True
+            C.scene.cycles.device='GPU'; return [d.name for d in on]
+    return None

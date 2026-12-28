@@ -95,13 +95,14 @@ export function build() {
     pushButton(start, 'toggle', 'Start / stop', { depth: .3 }), pushButton(pills[0], 'prev', 'Previous song', { depth: .22 }), pushButton(pills[1], 'next', 'Next song', { depth: .22 }),
     volumeOnly(cap, 'Volume · slide it', { slide: true }), { obj: swing, action: 'toggle', label: 'Lift or lower the arm', press() {}, update() {} },
   ];
+  const parts = { swing, lift, A0, A1, rush: false };   // rush: the room is waiting for the arm
   return player({
-    root, body, ch, controls, parts: { swing, lift, A0, A1 }, seatPoint: V(PX, RY, PZ), view: { look: [0, 5, .5], dist: 93, yaw: -.5, pitch: .6, foot: [46, 36] },
+    root, body, ch, controls, parts, seatPoint: V(PX, RY, PZ), view: { look: [0, 5, .5], dist: 93, yaw: -.5, pitch: .6, foot: [46, 36] },
     update(dt, t, s) {
       om = ease(om, s.play ? 1.5 : 1.1, s.play ? 3.49 : 0, dt); plat.rotation.y -= om * dt; ch.now.spin.rotation.y -= om * dt;
       if (wob > .001) { wob *= Math.pow(.02, dt); ch.now.spin.rotation.x = Math.sin(t * 26) * .012 * wob; ch.now.spin.rotation.z = Math.cos(t * 24) * .012 * wob; }
       const on = s.play && om > 2, to = on ? A0 + (A1 - A0) * s.prog : .03;
-      yaw = ease(yaw, ch.busy ? 7 : 2.6, to, dt); up = ease(up, 4, on && Math.abs(yaw - to) < .02 ? .0205 : -.06, dt); swing.rotation.y = yaw; lift.rotation.x = up;
+      yaw = ease(yaw, ch.busy || parts.rush ? 7 : 2.6, to, dt); up = ease(up, 4, on && Math.abs(yaw - to) < .02 ? .0205 : -.06, dt); swing.rotation.y = yaw; lift.rotation.x = up;
       M.glow.emissiveIntensity = ease(M.glow.emissiveIntensity, 8, s.play ? 2.4 : 0, dt); cap.position.z = ease(cap.position.z, 12, 13.2 - s.vol * 7.6, dt);
     },
   });

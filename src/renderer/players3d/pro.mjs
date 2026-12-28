@@ -157,6 +157,8 @@ export function changer({ make, seat, hover, outVia, aside, away, inVia, tilt = 
     two, hold, seat,
     get now() { return two[cur]; }, get busy() { return T >= 0; }, get loaded() { return loaded; }, get leaving() { return !!leaving; },
     place(track, color) { const m = two[cur]; m.set(track, color); m.g.visible = true; hold(m, seat, 0); two[1 - cur].g.visible = false; loaded = true; },
+    // the room did the changing: this one is in now
+    adopt(track, color, unit) { T = -1; next = leaving = null; if (unit && two.includes(unit)) cur = two.indexOf(unit); else two[cur].set(track, color); hold(two[cur], seat, 0); two[cur].g.visible = true; two[1 - cur].g.visible = false; loaded = true; },
     insert(track, color) {
       T = 0; leaving = loaded ? two[cur] : null; if (leaving) { cur = 1 - cur; onTake?.(leaving); }
       next = two[cur]; next.set(track, color); next.g.visible = false; hold(next, away, 1); L = times(!!leaving); loaded = false;
@@ -194,6 +196,7 @@ export function player({ root, body, view, controls, seatPoint, ch, lid = false,
     eject() { S.play = false; S.lid = false; S.track = null; ch.eject(); },
     // by hand: open it and the song stops; close it and it plays on
     setLid(on) { if (!lid || !ch.loaded || ch.busy) return false; S.lid = !!on; if (on) S.play = false; return true; },
+    adopt(t) { S.track = t; S.prog = S.ms = 0; S.play = S.lid = false; },
     setPlaying(on) { if (on) S.lid = false; S.play = !!on && ch.loaded; },
     setProgress(f, ms) { if (Number.isFinite(f)) S.prog = clamp(f); if (Number.isFinite(ms)) S.ms = ms; },
     setVolume(v) { if (Number.isFinite(v)) S.vol = clamp(v); },

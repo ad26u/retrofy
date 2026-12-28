@@ -1,0 +1,55 @@
+# python pack2.py <baked folder> <room folder of the app> [fill]    pictures -> webp, moving parts -> VP9 films with every frame reachable
+import sys,os,json,subprocess,glob; import numpy as np; from PIL import Image,ImageFilter
+src,dst=sys.argv[1:3]; fill=len(sys.argv)>3; era=os.path.basename(src.rstrip('/\\')).replace('t_',''); os.makedirs(dst,exist_ok=True); info=json.load(open(f'{src}/room.json')); tokyo=era=='tokyo'
+have=lambda n: os.path.exists(f'{src}/{n}.png')
+def near(n,name,i):   # a trial run has only every twelfth picture
+    while fill and not have(name(i)) and i>0: i-=1
+    return name(i)
+def rgb(n):   # with the window in it, colour times cover
+    im=Image.open(f'{src}/{n}.png'); a=np.asarray(im.convert('RGBA'),np.float32); return a[...,:3]*(a[...,3:]/255) if tokyo else a[...,:3], a[...,3]
+def film(name,frames,w,h,fps,gop,crf):
+    if os.path.exists(f'{dst}/{name}.ivf') and os.path.getsize(f'{dst}/{name}.ivf')>1000: return
+    p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(fps),'-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p','-c:v','libvpx-vp9','-b:v','0','-crf',str(crf),'-g',str(gop),'-keyint_min',str(gop),'-auto-alt-ref','0','-lag-in-frames','0','-row-mt','1','-tile-columns','2','-threads','8','-deadline','good','-cpu-used','2','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',f'{dst}/{name}.tmp.ivf'],stdin=subprocess.PIPE)
+    n=0
+    for f in frames: assert f.shape==(h,w,3),(f.shape,h,w); p.stdin.write(np.clip(f+.5,0,255).astype(np.uint8).tobytes()); n+=1
+    p.stdin.close(); assert p.wait()==0; os.replace(f'{dst}/{name}.tmp.ivf',f'{dst}/{name}.ivf'); print(era,name,n,w,h,round(os.path.getsize(f'{dst}/{name}.ivf')/1e6,2),'MB',flush=True)
+for n in ('b','w','off'):
+    if have(n): im=Image.open(f'{src}/{n}.png'); im=im.convert('RGBA' if tokyo and n=='b' else 'RGB'); im.save(f'{dst}/{n}.webp',quality=94,method=6,exact=True)
+if tokyo:   # colour times cover for the others too
+    for n in ('w','off'): Image.fromarray(np.clip(rgb(n)[0]+.5,0,255).astype(np.uint8)).save(f'{dst}/{n}.webp',quality=94,method=6)
+    c,a=rgb('b'); Image.fromarray(np.clip(c+.5,0,255).astype(np.uint8)).save(f'{dst}/b.webp',quality=94,method=6); Image.fromarray(a.astype(np.uint8)).save(f'{dst}/a.webp',lossless=True); Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'tex','city.png')).convert('RGB').save(f'{dst}/city.webp',quality=90)
+d=Image.open(f'{src}/depth.png').convert('L').filter(ImageFilter.GaussianBlur(1.2)); d.save(f'{dst}/depth.webp',quality=92)
+def still(n,like,box):   # the resting picture, cut and sized like a frame of the film
+    im=Image.open(f'{src}/{n}.png').convert('RGBA'); W,H=im.size; a=np.asarray(im,np.float32); a=np.dstack([a[...,:3]*(a[...,3:]/255 if tokyo else 1),a[...,3:]]).astype(np.uint8)
+    im=Image.fromarray(a,'RGBA').crop((round(box[0]*W),round(box[1]*H),round(box[2]*W),round(box[3]*H))).resize((like[1],like[0]),Image.LANCZOS); a=np.asarray(im,np.float32); return a[...,:3],a[...,3]
+def calm(f,r,lo=2.5,hi=7):   # what has not moved is the resting picture itself: no shimmer, and small films
+    d=np.abs(f-r).max(-1).astype(np.uint8); d=np.asarray(Image.fromarray(d).filter(ImageFilter.GaussianBlur(1.6)).filter(ImageFilter.MaxFilter(5)),np.float32); m=np.clip((d-lo)/(hi-lo),0,1)[...,None]; return r+(f-r)*m
+s=info.get('swap')
+if s and have('s000b'):
+    n=s['n']; f0,_=rgb('s000b'); h,w=f0.shape[:2]; h-=h%2; rb,ra=still('b',f0.shape,s['box']); rw,_=still('w',f0.shape,s['box']); planes=3 if tokyo else 2
+    def go():
+        for i in range(n):
+            b,a=rgb(near(0,lambda k:f's{k:03d}b',i)); wh,_=rgb(near(0,lambda k:f's{k:03d}w',i)); L=[calm(b,rb)[:h],calm(wh,rw)[:h]]
+            if tokyo: L.append(np.repeat(a[:h,:,None],3,2))
+            yield np.concatenate(L)
+    film('swap',go(),w,h*planes,60,30,19); s['planes']=planes
+a=info.get('arm')
+if a and have('a0000b'):
+    f0,_=rgb('a0000b'); h,w=f0.shape[:2]; ny=a['yaw'][2]; rb,_=still('b',f0.shape,a['box']); rw,_=still('w',f0.shape,a['box'])
+    def go():
+        for i in range(ny):
+            for j in range(4):
+                k=i; jj=j if not fill else (0 if j<2 else 3)
+                while fill and not have(f'a{k:03d}{jj}b'): k-=1
+                yield np.concatenate([calm(rgb(f'a{k:03d}{jj}b')[0],rb),calm(rgb(f'a{k:03d}{jj}w')[0],rw)])
+    film('arm',go(),w,h*2,60,4,17)
+l=info.get('loop')
+if l and have('l000'):
+    f0,_=rgb('l000'); h,w=f0.shape[:2]; film('loop',(rgb(near(0,lambda k:f'l{k:03d}',i))[0] for i in range(l['n'])),w,h-h%2,l['fps'],24,20)
+g=info.get('light')
+if g and have('g000'):
+    f0,_=rgb('g000'); h,w=f0.shape[:2]; soft=lambda f: np.asarray(Image.fromarray(np.clip(f,0,255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)),np.float32); r0=soft(f0)
+    film('light',(np.clip(128*(soft(rgb(near(0,lambda k:f'g{k:03d}',i))[0])+6)/(r0+6),0,255)[:h-h%2] for i in range(g['n'])),w,h-h%2,g['fps'],24,20)   # how much brighter or darker than at rest: 128 is the same
+if have('off') and era!='aero': info['off']=True
+fr=json.load(open(f'{src}/swap.json')); info['frames']=fr
+json.dump(info,open(f'{dst}/room.json','w'),separators=(',',':')); print(era,'packed',round(sum(os.path.getsize(f) for f in glob.glob(f'{dst}/*'))/1e6,1),'MB',flush=True)

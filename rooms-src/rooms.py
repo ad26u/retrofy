@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/claude/room'); from kit import *; import random
+import sys; import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from kit import *; import random
 H2=hexc; rad=math.radians
 def turntable_app(at):
     wood,_,_=photo('tt-wood','black_walnut_veneer_02',550,tint=H2('#f0ac74'),hsv=(.5,1.15,2.0),rmul=.6,radd=.05,nor=.4,coat=.3,coatr=.12)
@@ -27,11 +27,11 @@ def vinyls():
     ew,_,_=photo('ledge','european_walnut_veneer_05',50,tint=hexc('#c98f62'),nor=.4,rmul=.7,coat=.2)
     st=empty((-43,19,0),(0,0,.12)); slab(34,7.5,2.1,ew,.5,.25,at=(0,0,0),parent=st); slab(33,.35,.9,mat('lip',color=hexc('#d3a357'),metal=1,rough=.22),.1,.05,at=(0,-2.4,2.0),parent=st)
     lean=empty((0,-1.6,2.1),(math.radians(80),0,0),parent=st); paper=mat('paper',color=(.75,.72,.66),rough=.7)
-    slab(31.4,31.4,.38,paper,.12,.08,at=(0,15.7,-.4),parent=lean); card(31.3,31.3,picture('cv',T+'c0.png',rough=.34,coat=.25,coatr=.2),at=(0,15.7,-.015),parent=lean)
+    slab(31.4,31.4,.38,paper,.12,.08,at=(0,15.7,-.4),parent=lean); card(31.3,31.3,picture('cv',T+'c0.jpg',rough=.34,coat=.25,coatr=.2),at=(0,15.7,-.015),parent=lean)
     # the songs that come next, in a pile
     random.seed(8); z=0
     for i,cv in enumerate(['c2','c3','c1','c2','c1','c3']):
-        q=empty((47+random.uniform(-1,1),-2+random.uniform(-1,1),z),(0,0,-.24+random.uniform(-.09,.09))); slab(31.3,31.3,.42,paper,.12,.1,parent=q); card(31.2,31.2,picture('s%d'%i,T+cv+'.png',rough=.5,coat=.05,coatr=.3),at=(0,0,.425),parent=q); z+=.45
+        q=empty((47+random.uniform(-1,1),-2+random.uniform(-1,1),z),(0,0,-.24+random.uniform(-.09,.09))); slab(31.3,31.3,.42,paper,.12,.1,parent=q); card(31.2,31.2,picture('s%d'%i,T+cv+'.jpg',rough=.5,coat=.05,coatr=.3),at=(0,0,.425),parent=q); z+=.45
     # lamp: opal glass cap on a brass stem
     brass=smudge(mat('lampbrass',color=hexc('#c99548'),metal=1,rough=.25),.2,.34)
     lx,ly=53,27; lp=empty((lx,ly,0)); lathe([(0,0),(8.2,0),(8.4,.25),(8.4,1.3),(8,1.7),(1.6,2.1),(1.1,2.8),(1.0,22),(0,22)],brass,parent=lp)
@@ -63,7 +63,7 @@ def ipod():
     white=mat('white',color=(.86,.86,.85),rough=.16,coat=1,coatr=.04); steel=smudge(mat('steel',color=(.93,.93,.94),metal=1,rough=.07),.05,.13)
     global DEV; DEV=device('dock',(9,12,0),rad(-7),{'m1':white,'m2':steel,'m4':emitter('led',(1,1,1),5),'m10':screen(1.5),'m9':mat('bez',color=(.006,.006,.007),rough=.05,coat=1),'m12':mat('wh',color=(.55,.57,.6),rough=.38)},1.12)
     ac=glass('acr',(.93,.97,.97),.02,1.5,tint=.12); st=empty((-40,19,0),(0,0,rad(8))); slab(32,8,1.8,ac,.6,.2,parent=st); l=empty((0,-1.2,1.8),(rad(79),0,0),parent=st)
-    slab(31.4,31.4,.5,mat('pp',color=(.85,.85,.84),rough=.5),.6,.12,at=(0,15.7,-.5),parent=l); card(31,31,picture('cv',T+'i0.png',rough=.3,coat=.4,coatr=.1),at=(0,15.7,.004),parent=l)
+    slab(31.4,31.4,.5,mat('pp',color=(.85,.85,.84),rough=.5),.6,.12,at=(0,15.7,-.5),parent=l); card(31,31,picture('cv',T+'i0.jpg',rough=.3,coat=.4,coatr=.1),at=(0,15.7,.004),parent=l)
     pile=empty((52,0,0)); random.seed(3)
     for i,(cv,s) in enumerate((('i2',(.9,.9,.9)),('i0',(.8,.1,.05)),('i1',(.9,.9,.88)),('i2',(.05,.2,.8)),('i1',(.85,.85,.83)))): case(cv,26,26,1.1,pile,at=(random.uniform(-.8,.8),random.uniform(-.8,.8),i*1.12),rot=rad(-14)+random.uniform(-.1,.1),spine=s)
     gltf('potted_plant_04',(-73,22,0),1.05,2.2)
@@ -87,11 +87,11 @@ def y2k():
     for i in range(20,35): over['m%d'%i]=(lambda i:(lambda m:(m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].__setattr__('default_value',9 if i<30 else .05))))(i)
     global DEV; DEV=device('tapedeck',(8,14,0),rad(-7),over,1.12); L=D.lights.new('in','POINT'); L.energy=75; L.color=(.75,.35,1); L.shadow_soft_size=.6; o=D.objects.new('in',L); o.location=(.8,1.45,.55); link(o)
     st=empty((-40,18,0),(0,0,rad(8))); pinka=glass('pa',(1,.45,.8),.02,1.5,tint=.25); slab(33,9,1.8,pinka,.8,.3,parent=st); l=empty((0,-1.2,1.8),(rad(79),0,0),parent=st)
-    slab(31.4,31.4,.5,mat('pp',color=(.7,.7,.8),rough=.4),.8,.1,at=(0,15.7,-.5),parent=l); card(30.6,30.6,picture('cv',T+'y0.png',rough=.25),at=(0,15.7,.01),parent=l); slab(32.6,32.6,.9,clear,1.4,.2,at=(0,15.7,.05),parent=l)
+    slab(31.4,31.4,.5,mat('pp',color=(.7,.7,.8),rough=.4),.8,.1,at=(0,15.7,-.5),parent=l); card(30.6,30.6,picture('cv',T+'y0.jpg',rough=.25),at=(0,15.7,.01),parent=l); slab(32.6,32.6,.9,clear,1.4,.2,at=(0,15.7,.05),parent=l)
     # tapes in their boxes
     pile=empty((52,-1,0)); random.seed(5); sp=[(1,.1,.4),(.05,.6,.8),(1,.5,.02),(.3,.1,.9),(.2,.8,.3),(1,.1,.5)]
     def box(x,y,z,r,cv,s):
-        q=empty((x,y,z),(0,0,r),parent=pile); slab(17.6,11.2,1.7,mat('sp',color=s,rough=.3),.15,.05,at=(0,0,.1),parent=q); m=picture('jc',T+cv+'.png',rough=.4); N(m).b; card(17.4,11,m,at=(0,0,1.815),parent=q); slab(18.2,11.8,1.95,clear,.3,.12,parent=q)
+        q=empty((x,y,z),(0,0,r),parent=pile); slab(17.6,11.2,1.7,mat('sp',color=s,rough=.3),.15,.05,at=(0,0,.1),parent=q); m=picture('jc',T+cv+'.jpg',rough=.4); N(m).b; card(17.4,11,m,at=(0,0,1.815),parent=q); slab(18.2,11.8,1.95,clear,.3,.12,parent=q)
     for i in range(4): box(random.uniform(-.7,.7),random.uniform(-.7,.7),i*1.97,rad(-12)+random.uniform(-.12,.12),['y1','y2','y0','y1'][i],sp[i])
     box(19,5,0,.35,'y2',sp[4]); box(18.5,5.3,1.97,.2,'y0',sp[5])
     # lava lamp
@@ -120,7 +120,7 @@ def aero():
     pp=empty((-32,38,0),(rad(90),0,rad(5))); slab(66,64,.8,pane,4,.25,at=(0,31.5,0),parent=pp)
     for x in (-24,24): slab(3.4,5,3,chrome,.5,.2,at=(-32+x,37.6+x*.087,0),rot=(0,0,rad(5)))
     st=empty((-42,15,0),(0,0,rad(9))); slab(33,8,2,ac,.8,.3,parent=st); l=empty((0,-1.2,2),(rad(79),0,0),parent=st)
-    slab(29.4,29.4,.6,pearl,.8,.1,at=(0,14.7,-.6),parent=l); card(28.4,28.4,picture('cv',T+'a0.png',rough=.25),at=(0,14.7,.01),parent=l); slab(30.4,30,.9,clear,.8,.2,at=(0,14.7,.05),parent=l)
+    slab(29.4,29.4,.6,pearl,.8,.1,at=(0,14.7,-.6),parent=l); card(28.4,28.4,picture('cv',T+'a0.jpg',rough=.25),at=(0,14.7,.01),parent=l); slab(30.4,30,.9,clear,.8,.2,at=(0,14.7,.05),parent=l)
     pile=empty((55,-3,0)); random.seed(6)
     for i,(cv,s) in enumerate((('a1',(.8,.85,.9)),('a2',(.3,.7,.1)),('a0',(.1,.4,.8)),('a2',(.8,.85,.9)),('a1',(.1,.5,.8)))): case(cv,17.5,15.4,1.25,pile,at=(random.uniform(-.7,.7),random.uniform(-.7,.7),i*1.28),rot=rad(-12)+random.uniform(-.1,.1),spine=s,clear=clear)
     # green in a glass bowl, and drops of water
@@ -138,6 +138,7 @@ def aero():
     area((-200,-60,190),(0,20,10),12,8600,(1,.95,.86),spread=rad(60)); area((60,-170,120),(0,10,10),170,330,(.72,.90,1)); area((0,-40,190),(0,10,0),130,200,(.8,.94,1)); area((40,56,0),(40,60,40),200,160,(.4,1,.75),size_y=5)
     camera((-2,-150,60),(-2,20,25),44,f=8,focus=(4,2,10)); return -.75,'AgX - Medium High Contrast'
 def city():
+    if os.path.exists(T+'city.png'): return   # already drawn
     from PIL import Image,ImageDraw,ImageFilter; import numpy as np
     random.seed(21); W,H=3000,1500; im=Image.new('RGB',(W,H),(7,9,20)); d=ImageDraw.Draw(im)
     for y in range(H): d.line([0,y,W,y],fill=(int(8+34*y/H),int(10+14*y/H),int(26+30*y/H)))
@@ -186,7 +187,7 @@ def tokyo():
     chrome=smudge(mat('chr',color=(.93,.93,.92),metal=1,rough=.08),.05,.13)
     def dial(m): setp(m.node_tree.nodes['Principled BSDF'],aniso=.8)
     global DEV; DEV=device('minidisc',(8,10,0),rad(-8),{'m1':chrome,'m8':screen(4),'m5':mat('smk',color=(.004,.005,.006),rough=.04,coat=1),'m17':emitter('ring',(.2,1,.8),7),'m15':emitter('rl',(1,.08,.03),7),'m16':dial},1.22)
-    st=empty((-40,16,0),(0,0,rad(9))); slab(33,7.5,2,desk,.5,.25,parent=st); l=empty((0,-1.4,2),(rad(80),0,0),parent=st); slab(31.4,31.4,.4,mat('pp',color=(.75,.73,.7),rough=.6),.12,.08,at=(0,15.7,-.4),parent=l); card(31.2,31.2,picture('cv',T+'t0.png',rough=.35,coat=.2),at=(0,15.7,.004),parent=l)
+    st=empty((-40,16,0),(0,0,rad(9))); slab(33,7.5,2,desk,.5,.25,parent=st); l=empty((0,-1.4,2),(rad(80),0,0),parent=st); slab(31.4,31.4,.4,mat('pp',color=(.75,.73,.7),rough=.6),.12,.08,at=(0,15.7,-.4),parent=l); card(31.2,31.2,picture('cv',T+'t0.jpg',rough=.35,coat=.2),at=(0,15.7,.004),parent=l)
     clear=glass('clear',(.97,.98,1),.02,1.5); pile=empty((49,-4,0)); random.seed(2)
     for i,(cv,s) in enumerate((('t1',(.8,.76,.66)),('t2',(.03,.3,.27)),('t0',(.7,.08,.05)),('t1',(.05,.08,.25)),('t2',(.8,.8,.78)),('t1',(.75,.1,.06)))): case(cv,11.4,10.6,1.05,pile,at=(random.uniform(-.5,.5),random.uniform(-.5,.5),i*1.07),rot=rad(-12)+random.uniform(-.13,.13),spine=s,clear=clear)
     case('t1',11.4,10.6,1.05,pile,at=(14,3,0),rot=.3,spine=(.7,.1,.05),clear=clear)

@@ -73,7 +73,7 @@ export function build() {
     vfd.t.needsUpdate = true;
   };
   return player({
-    root, body, ch, controls, lid: true, seatPoint: V(...FRONT), view: { look: [0, 6.4, 0], dist: 74, yaw: -.42, pitch: .34, foot: [36, 23] },
+    root, body, ch, controls, lid: true, parts: { extra: pile.map(p => p.g) }, seatPoint: V(...FRONT), view: { look: [0, 6.4, 0], dist: 74, yaw: -.42, pitch: .34, foot: [36, 23] },
     update(dt, t, s) {
       spring(lS, s.lid ? 1 : 0, dt, 2.4, .6); const m = ch.now;
       if (!ch.busy) { const k = Math.max(0, lS.x); m.g.visible = ch.loaded && k > .02; if (m.g.visible) ch.hold(m, lerp3(IN, POP, k), 0); }

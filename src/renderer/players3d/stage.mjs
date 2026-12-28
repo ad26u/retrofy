@@ -59,7 +59,7 @@ export function createStage(host, { roomView = createRoomView } = {}) {
   let dev = null, style = null, want = false, waiters = [], pending = null, frameFit = null, raf = 0, last = 0, lastTick = 0, lastBusy = 0, skip = 0;
   let building = false, early = null, vol = .5, onAction = () => {}, onVolume = () => {}, hover = null, dpr = window.devicePixelRatio;
   // In focus the same player stands in its room instead of here: the room draws it, everything else stays as it is.
-  let room = null, roomOn = false, roomBad = false, song = { track: null, color: undefined }, ms = 0, lyrics = null, nextUp = null, wordsOn = true, handOn = () => {};
+  let room = null, roomOn = false, roomBad = false, song = { track: null, color: undefined }, ms = 0, lyrics = null, nextUp = null, before = null, wordsOn = true, handOn = () => {};
   const inFocus = () => document.body.classList.contains('focus');
   const api = {
     thud(k = 4) { S.sag.v -= k; },
@@ -96,6 +96,10 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     idle(step);
   }
 
+  // in the room the song is changed by the room itself: out of the player, into its sleeve, onto the pile, and the next one in
+  function changeInRoom(track, color) {
+    const r = room; r.change(track, color).then(() => { wake(); if (pending) { const p = pending; pending = null; if (roomOn && room === r) changeInRoom(p.track, p.color); else dev?.insert(p.track, p.color); return; } api.started(); });
+  }
   async function openRoom() {
     if (roomBad || !inFocus() || !dev || typeof document === 'undefined') return;
     const name = style, player = dev;
@@ -104,8 +108,9 @@ export function createStage(host, { roomView = createRoomView } = {}) {
       if (await room.load(ROOM_OF[name]) === false) return;
     } catch (e) { console.warn('[room]', e.message); if (!room) roomBad = true; closeRoom(); return; }   // the plain focus view still works
     if (!inFocus() || style !== name || dev !== player) return;
+    if (dev.busy) { dev.media.adopt?.(song.track, song.color); dev.adopt?.(song.track); setTimeout(() => api.started(), 0); }   // a song on its way in is simply there when you arrive
     scene.remove(player.root); room.attach(player);
-    room.setLyrics(lyrics); room.setSong(song.track, song.color, true); room.setNext(...(nextUp || [null]));
+    room.setLyrics(lyrics); room.setSong(song.track, song.color); room.setNext(...(nextUp || [null])); if (before) room.setLast(...before);
     roomOn = true; document.body.classList.add('room'); wake();
   }
   function closeRoom() {
@@ -159,12 +164,12 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     // Full rate while something moves (a song going in, your hand, settling); 30 a second while it just plays
     // (a turning record or reels look the same); a few a second when nothing happens at all.
     const quiet = now - lastBusy > 3000, lively = dev?.busy || hover || settling || now - lastBusy < 600;
-    const every = lively ? 0 : quiet && !want ? 160 : 31;
+    const every = lively ? 0 : roomOn && room.ambient ? 15 : quiet && !want ? 160 : 31;
     if (last && now - last < every) { raf = requestAnimationFrame(tick); return; }
     last = now;
     if (dev && frameFit) {
       dev.update(dt, t, api);
-      if (roomOn) { if (room.draw(dt, ms)) lastBusy = now; raf = requestAnimationFrame(tick); return; }
+      if (roomOn) { if (room.draw(dt, ms, { playing: want, hurry: !!pending })) lastBusy = now; raf = requestAnimationFrame(tick); return; }
       dev.body.position.y = S.sag.x * .25 + (dev.humming ? Math.sin(t * 2) * .05 : 0);
       const yaw = dev.view.yaw * S.face.x + S.yaw.x, pitch = dev.view.pitch + S.pitch.x, { R, look } = frameFit;
       camera.position.set(look.x + Math.sin(yaw) * Math.cos(pitch) * R, look.y + Math.sin(pitch) * R, look.z + Math.cos(yaw) * Math.cos(pitch) * R);
@@ -191,7 +196,7 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     }
     const objs = dev.controls.map(c => c.obj);
     const h = ray.intersectObjects(objs, true)[0];
-    if (!h) return null;
+    if (!h) return roomOn && room.overLamp(ndc) ? { c: { obj: null }, action: 'lamp', label: 'Switch the lamp' } : null;
     const c = dev.controls.find(k => { let o = h.object; while (o) { if (o === k.obj) return true; o = o.parent; } return false; });
     if (!c) return null;
     const more = c.turn && !c.only ? ' · turn it for volume' : '';
@@ -269,9 +274,11 @@ export function createStage(host, { roomView = createRoomView } = {}) {
       if (!h || !dev) return;
       e.stopPropagation();                      // a press on the player is not a click that leaves focus
       if (turned || !h.action) { turned = false; return; }   // that was a turn, not a press
+      if (h.action === 'lamp') { room.switchLamp(); wake(); return; }
       h.c.press?.(); if (roomOn) room.pressed();
       lastBusy = performance.now(); wake();
       if (h.action === 'vol+' || h.action === 'vol-') { onVolume(h.action === 'vol+' ? .05 : -.05); return; }
+      if (h.action === 'lid' && roomOn) { onAction('toggle', h.action); return; }
       if (h.action === 'lid') {
         if (dev.setLid?.(!dev.lidOpen)) onAction(dev.lidOpen ? 'pause' : 'play', h.action);
         return;
@@ -292,7 +299,7 @@ export function createStage(host, { roomView = createRoomView } = {}) {
   return {
     canvas,
     get style() { return style; },
-    get busy() { return !!dev?.busy; },
+    get busy() { return !!dev?.busy || (roomOn && !!room.busy); },
     set onAction(fn) { onAction = typeof fn === 'function' ? fn : () => {}; },
     set onVolume(fn) { onVolume = typeof fn === 'function' ? fn : () => {}; },
     // A short word next to your hand (the volume while you turn it).
@@ -321,7 +328,9 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     },
     // The song goes in: the old media comes out while the new one is brought in, like a hand trading one for another.
     insert(track, color) {
-      song = { track, color }; if (roomOn) room.setSong(track, color);
+      if (song.track && song.track.uri !== track?.uri) before = [song.track, song.color];
+      song = { track, color };
+      if (roomOn && dev && !building) return new Promise(res => { waiters.push(res); if (room.busy) pending = { track, color }; else changeInRoom(track, color); wake(); });
       if (!dev) { early = { track, color }; return Promise.resolve(); }   // the player is still being built: it will be there already
       if (building) early = { track, color };   // the next era's player is on its way and should hold this one too
       return new Promise(res => {
@@ -331,12 +340,14 @@ export function createStage(host, { roomView = createRoomView } = {}) {
       });
     },
     eject() { song = { track: null }; if (roomOn) room.setSong(null); early = null; if (building) early = { track: null }; dev?.eject?.(); wake(); },
-    setPlaying(on) { want = !!on; if (dev && !dev.busy) dev.setPlaying(want); wake(); },
+    setPlaying(on) { want = !!on; if (dev && !dev.busy && !(roomOn && room.busy)) dev.setPlaying(want); wake(); },
     setLcd(text) { dev?.setLcd?.(text); },
     setProgress(f, at) { if (Number.isFinite(at)) ms = at; dev?.setProgress?.(f, at); },
     // the room is loaded before it is walked into, so there is no wait inside
     prepareRoom() { if (roomBad) return null; try { if (!room) { room = roomView(document.getElementById('library') || document.body); handOn(room.canvas); room.showWords(wordsOn); } return room.load(ROOM_OF[style]).catch(() => false); } catch { roomBad = true; return null; } },
     get roomOpen() { return roomOn; },
+    // you come in from the side; `sec` is how long the way is
+    comeIn(sec) { if (!roomOn) return; const t0 = performance.now(); let was = 1; const go = () => { const u = clamp((performance.now() - t0) / 1000 / sec), k = (1 - u) ** 3; if (!roomOn) return; room.slide(u >= 1 ? 0 : k, u >= 1 ? 0 : (was - k) * 60); was = k; wake(); if (u < 1) requestAnimationFrame(go); }; go(); },
     setLyrics(l) { lyrics = l; room?.setLyrics(l); wake(); },
     setNext(track, color) { nextUp = [track, color]; if (roomOn) { room.setNext(track, color); wake(); } },
     showWords(on) { wordsOn = !!on; room?.showWords(wordsOn); wake(); },
@@ -354,7 +365,7 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     // For frame-by-frame checks: run the player forward by `sec` in small steps and draw once.
     advance(sec, step = 1 / 60) {
       if (!dev || !frameFit) return;
-      if (roomOn) { for (let t = 0; t < sec; t += step) { dev.update(step, performance.now() / 1000 + t, api); room.draw(step, ms); } return; }
+      if (roomOn) { for (let t = 0; t < sec; t += step) { dev.update(step, performance.now() / 1000 + t, api); room.draw(step, ms, { playing: want, hurry: !!pending }); } return; }
       for (let t = 0; t < sec; t += step) { dev.update(step, performance.now() / 1000 + t, api); spring(S.face, inFocus() ? 1 : -1, step, .8, .85); spring(S.sag, 0, step, 3.2, .35); }
       dev.body.position.y = S.sag.x * .25;
       const yaw = dev.view.yaw * S.face.x, pitch = dev.view.pitch, { R, look } = frameFit;

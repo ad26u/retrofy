@@ -13,3 +13,22 @@ body.room.idle{cursor:none}
 body.room.idle #room{cursor:none!important}
 body.room.idle[data-theme] #library .dock .ctls{opacity:0;transform:translateX(-50%) translateY(14px);pointer-events:none}
 body.room.idle .focus-exit{opacity:0}
+
+/* Into the room: it lies beside the shelf along the same wall, so both slide past together, quick to start and soft to land */
+html.vt-side{view-transition-name:root}
+html.vt-side :is(#library .deck,#library .ctls,#lyrics){view-transition-name:none!important}
+html.vt-side::view-transition{background:#000}
+html.vt-side::view-transition-group(root){animation:none}
+html.vt-side::view-transition-image-pair(root){isolation:auto}
+html.vt-side::view-transition-old(root),html.vt-side::view-transition-new(root){mix-blend-mode:normal;animation-duration:1.1s;animation-timing-function:cubic-bezier(.62,.02,.12,1);animation-fill-mode:both}
+html.vt-side::view-transition-old(root){animation-name:side-out}
+html.vt-side::view-transition-new(root){animation-name:side-in;mask-image:linear-gradient(90deg,transparent,#000 14%);mask-size:120% 100%;mask-repeat:no-repeat}   /* one wall: no seam */
+html.vt-side.vt-back::view-transition-old(root),html.vt-side.vt-back::view-transition-new(root){animation-duration:.8s}
+html.vt-side.vt-back::view-transition-old(root){animation-name:side-out-back}
+html.vt-side.vt-back::view-transition-new(root){animation-name:side-in-back;mask-image:none}
+@keyframes side-out{0%{transform:none;filter:none}35%{filter:blur(7px)}100%{transform:translateX(-86%);filter:blur(5px)}}
+@keyframes side-in{0%{transform:translateX(100%);mask-position:0 0}70%{mask-position:0 0}100%{transform:none;mask-position:100% 0}}
+@keyframes side-out-back{0%{transform:none}100%{transform:translateX(100%)}}
+@keyframes side-in-back{0%{transform:translateX(-100%)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){html.vt-side::view-transition-old(root),html.vt-side::view-transition-new(root){animation-name:none}}
+html.vt-side #room{transition:none!important}

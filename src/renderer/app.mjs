@@ -196,14 +196,22 @@ const settled = () => new Promise(res => {
 function glide(on) {
   const change = () => { document.body.classList.toggle('focus', on); document.body.classList.remove('idle'); };
   if (!document.startViewTransition) { change(); return Promise.resolve(); }
-  document.documentElement.classList.add('vt-light');
-  return softly(change).then(() => document.documentElement.classList.remove('vt-light'));
+  const html = document.documentElement, side = deck.realtime && (on ? !!roomReady : deck.roomOpen);
+  html.classList.toggle('vt-back', !on); html.classList.add(side ? 'vt-side' : 'vt-light');
+  // the room lies beside the shelf, along the same wall: you turn your head and you are in it
+  return softly(async () => {
+    change(); if (!side || !on) return;
+    for (let i = 0; i < 40 && !deck.roomOpen; i++) await new Promise(r => setTimeout(r, 12));
+    deck.comeIn(1.15);
+  }).then(() => html.classList.remove('vt-side', 'vt-light', 'vt-back'));
 }
+let roomReady = false;
 function setFocus(on) {
   if (document.body.classList.contains('focus') === on) return;
   $('focus-btn').setAttribute('aria-pressed', String(on));
   const room = on ? deck.prepareRoom() : null;     // the room is made ready while the window goes full screen
-  const walkIn = () => Promise.race([room || Promise.resolve(), new Promise(r => setTimeout(r, 1500))]).then(() => glide(true)).then(refreshNext);
+  roomReady = false;
+  const walkIn = () => Promise.race([room || Promise.resolve(false), new Promise(r => setTimeout(r, 2500))]).then(ok => { roomReady = !!ok; return glide(true); }).then(refreshNext);
   const fs = document.documentElement.requestFullscreen && document.exitFullscreen;
   if (on) {
     if (fs && !document.fullscreenElement) {
