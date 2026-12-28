@@ -110,7 +110,8 @@ export function createStage(host, { roomView = createRoomView } = {}) {
   }
   // in the room the song is changed by the room itself: out of the player, into its sleeve, onto the pile, and the next one in
   function changeInRoom(track, color) {
-    const r = room; r.change(track, color).then(() => { wake(); if (pending) { const p = pending; pending = null; if (roomOn && room === r) changeInRoom(p.track, p.color); else dev?.insert(p.track, p.color); return; } api.started(); });
+    const r = room, done = r.change(track, color); if (nextUp?.[0] && nextUp[0].uri !== track?.uri) r.setNext(...(pending ? [pending.track, pending.color] : nextUp));
+    done.then(() => { wake(); if (pending) { const p = pending; pending = null; if (roomOn && room === r) changeInRoom(p.track, p.color); else dev?.insert(p.track, p.color); return; } api.started(); });
   }
   async function openRoom() {
     if (roomBad || !inFocus() || !dev || typeof document === 'undefined') return;
@@ -341,8 +342,8 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     // The song goes in: the old media comes out while the new one is brought in, like a hand trading one for another.
     insert(track, color) {
       if (song.track && song.track.uri !== track?.uri) before = [song.track, song.color];
-      song = { track, color };
-      if (roomOn && dev && !building) return new Promise(res => { waiters.push(res); if (room.busy) pending = { track, color }; else changeInRoom(track, color); wake(); });
+      song = { track, color }; nextUp = null;   // what comes after this one is said right after
+      if (roomOn && dev && !building) return new Promise(res => { waiters.push(res); if (room.busy) { pending = { track, color }; room.setNext(track, color); } else changeInRoom(track, color); wake(); });
       if (!dev) { early = { track, color }; return Promise.resolve(); }   // the player is still being built: it will be there already
       if (building) early = { track, color };   // the next era's player is on its way and should hold this one too
       return new Promise(res => {
@@ -363,7 +364,7 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     // you come in from the side; `sec` is how long the way is
     comeIn(sec) { if (!roomOn) return; const t0 = performance.now(); let was = 1; const go = () => { const u = clamp((performance.now() - t0) / 1000 / sec), k = (1 - u) ** 3; if (!roomOn) return; room.slide(u >= 1 ? 0 : k, u >= 1 ? 0 : (was - k) * 60); was = k; wake(); if (u < 1) requestAnimationFrame(go); }; go(); },
     setLyrics(l) { lyrics = l; room?.setLyrics(l); wake(); },
-    setNext(track, color) { nextUp = [track, color]; if (roomOn) { room.setNext(track, color); wake(); } },
+    setNext(track, color) { nextUp = [track, color]; if (roomOn) { room.setNext(...(pending ? [pending.track, pending.color] : nextUp)); wake(); } },
     showWords(on) { wordsOn = !!on; room?.showWords(wordsOn); wake(); },
     // the level shows on the player's own slider, knobs or dial
     setVolume(v) { vol = clamp(v); dev?.setVolume?.(vol); wake(); },

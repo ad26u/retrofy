@@ -1,3 +1,4 @@
+import { nextInList, nextInQueue } from './upNext.mjs';
 import { wall } from './wallArt.mjs';
 import { $, isErr, aeroMessage } from './ui.mjs';
 import { formatTime, reconcileSample, displayProgress } from './progress.mjs';
@@ -124,11 +125,18 @@ async function refreshQueueStack() {
 
 // The room shows the song that comes next on its pile. Only asked for while the room is open.
 export async function refreshNext() {
-  if (!document.body.classList.contains('focus')) return;
-  const q = await aero.player.queue();
-  if (isErr(q) || !Array.isArray(q)) return;
-  deck.setNext(q.find(t => t?.uri && t.uri !== now.track?.uri) || null);
+  const uri = now.track?.uri, here = !now.contextUri || !state.source?.uri || now.contextUri === state.source.uri, known = here ? nextInList(state.tracks, uri, shuffle) : null, me = ++nextSeq;
+  if (known || !uri) { deck.setNext(known); return; }
+  if (!document.body.classList.contains('focus')) { deck.setNext(null); return; }
+  for (let k = 0; k < 4; k++) {
+    const q = await (aero.player.upNext || aero.player.queue)();
+    if (me !== nextSeq || now.track?.uri !== uri) return;
+    const n = isErr(q) ? { track: null, late: false } : nextInQueue(q, uri);
+    if (!n.late) { deck.setNext(n.track); return; }
+    await new Promise(r => setTimeout(r, 900)); if (me !== nextSeq) return;   // Spotify still thinks the last song plays
+  }
 }
+let nextSeq = 0;
 
 const HIDDEN_POLL_MS = 10000; // window hidden: keep counting listening time, but check Spotify less
 let lastPollAt = 0;
@@ -214,7 +222,7 @@ function optimisticSkip(dir) {
   pendingSkip = { id: t.id, until: t0 + SKIP_GRACE_MS };
   render({ track: t, isPlaying: true, durationMs: t.durationMs || 0 });
   loadLyrics(t);
-  followInStack(t);
+  followInStack(t); refreshNext();
 }
 
 let inited = false;

@@ -205,7 +205,7 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
   let sw = null; const inv = new THREE.Matrix4(), mm = new THREE.Matrix4();
   const setAt = (unit, m) => { unit.g.visible = !!m; if (!m) return; unit.g.matrixAutoUpdate = false; unit.g.matrix.copy(inv).multiply(mm.set(...m, 0, 0, 0, 1)); unit.g.matrixWorldNeedsUpdate = true; };
   function change(track, color) {
-    finish(); if (!ready || !device || clips.swap.clip.dead) { swapNow(track, color); return Promise.resolve(); }
+    finish(); song = track || null; if (!ready || !device || clips.swap.clip.dead) { swapNow(track, color); return Promise.resolve(); }
     const { two, now } = device.media, other = two[0] === now ? two[1] : two[0];
     device.setPlaying(false); device.parts.rush = true; other.set(track, color); printed('next', track, color);
     return new Promise(done => { sw = { t: 0, wait: 0, done, track, color, old: device.loaded ? now : null, other, frame: -1, dressed: false }; clips.swap.clip.seek(0); });

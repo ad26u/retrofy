@@ -65,6 +65,10 @@ function buildHandlers({ settings, tokenStore, api, client, ensureDevice, bgStor
         return [now?.track, ...recent].filter(Boolean);
       }
     },
+    // what really comes next, or nothing when Spotify does not say
+    'player.upNext': async () => {
+      try { return await api.getQueue(client); } catch (e) { if (!(e instanceof SpotifyError)) throw e; return []; }
+    },
     'player.toggle': async () => {
       const p = await api.getPlayer(client);
       if (p?.is_playing) { await noDeviceOn404(() => api.pause(client)); return true; }
