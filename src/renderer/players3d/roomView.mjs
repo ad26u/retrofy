@@ -20,6 +20,16 @@ const WORDS = {
 };
 // the lamp you can switch: where it stands (x, z), how wide and how tall (cm)
 const LAMP = { vinyls: [68, -28, 13, 32], y2k: [70, -28, 7, 35], tokyo: [72, -26, 10, 33], ipod: [70, -28, 12, 24] };
+// every kind of music has its own box: how its front is laid out (width, height, white border, words under the picture)
+const FRONT = { y2k: { w: 714, h: 1086, m: 0, paper: '#f4effc', ink: '#2a1650', font: '800 {}px Syne,Inter,sans-serif' }, ipod: { w: 684, h: 984, m: 30, paper: '#fbfbfa', ink: '#1a1a1c', font: '600 {}px Inter,sans-serif' } };
+export function front(era, art, track, make = () => document.createElement('canvas')) {
+  const f = FRONT[era]; if (!f) return art;
+  const c = make(); c.width = f.w; c.height = f.h; const g = c.getContext('2d'); if (!g) return art;
+  g.fillStyle = f.paper; g.fillRect(0, 0, f.w, f.h); const s = f.w - f.m * 2; g.drawImage(art, f.m, f.m, s, s);
+  const say = (t, y, px, a) => { const rtl = /[\u0590-\u08ff]/.test(t); g.globalAlpha = a; g.fillStyle = f.ink; g.direction = rtl ? 'rtl' : 'ltr'; g.textAlign = rtl ? 'right' : 'left'; do { g.font = f.font.replace('{}', px); px -= 2; } while (px > 24 && g.measureText(t).width > f.w - 72); g.fillText(t, rtl ? f.w - 36 : 36, y, f.w - 72); g.globalAlpha = 1; };
+  say(String(track?.name || ''), f.w + 92, 62, 1); say(String([].concat(track?.artists || '').join(', ')), f.w + 160, 40, .7);
+  return c;
+}
 const clamp = v => Math.max(0, Math.min(1, v));
 
 // Cover the window with the 16:9 room. Words and player are kept in: a tall window loses the sides, a wide one the desk.
@@ -72,7 +82,7 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
         if(aon>.5){vec2 q=into(abox);if(within(q)){vec3 f=texture2D(arm,film(q,p,2.,ah)).rgb;c=mix(c,f,smoothstep(.008,.03,far(f,r)));}}
         if(lon>.5){vec2 q=into(lbox);if(within(q)){vec2 e=smoothstep(vec2(0.),vec2(.06),q)*smoothstep(vec2(1.),vec2(.94),q);vec3 f=mix(texture2D(lava0,q).rgb,texture2D(lava1,q).rgb,lf);c+=(f-rb)*e.x*e.y;}}
         if(son>.5){vec2 q=into(sbox);if(within(q)){vec3 f=texture2D(swap,film(q,p,planes,sh)).rgb;moved=smoothstep(.012,.035,far(f,r))*smoothstep(0.,.02,q.y);c=mix(c,f,moved);if(planes>2.5)a=mix(a,texture2D(swap,film(q,2.,planes,sh)).r,smoothstep(0.,.02,q.y));}}
-        if(gon>.5){vec2 q=vec2(vUv.x,1.-vUv.y);vec3 g=mix(texture2D(sun0,q).rgb,texture2D(sun1,q).rgb,gf)*(255./128.);c=(c+.0235)*mix(vec3(1.),g,.95)-.0235;}
+        if(gon>.5){vec2 q=vec2(vUv.x,1.-vUv.y);vec3 g=exp2((mix(texture2D(sun0,q).rgb,texture2D(sun1,q).rgb,gf)*255.-128.)/40.);c=(c+.0235)*mix(g,vec3(1.),moved)-.0235;}
         if(hasOff>.5)c*=mix((texture2D(off,vUv).rgb+.012)/(rb+.012),vec3(1.),lamp);
         gl_FragColor=vec4(c,p<.5?a:moved);}` });
   const base = wet => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { B: tB, W: tW, D: T(), rect, lean, avg: { value: new THREE.Color(.3, .3, .3) }, hov: { value: new THREE.Vector4(-1, -1, 1, 1) }, hk: F(0), press: F(0), seed: F(0), blur: F(0),
@@ -85,7 +95,7 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
         float n=fract(sin(dot(gl_FragCoord.xy+seed,vec2(12.9898,78.233)))*43758.5453);c+=(n-.5)/170.;gl_FragColor=vec4(c,1.);}` });
 
   // something printed: a cover, a label, in the light of the place where it is right now
-  const paperM = (map, off = -2) => new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: off, polygonOffsetUnits: off * 2,
+  const paperM = (map, off = -2) => new THREE.ShaderMaterial({ transparent: true, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: off, polygonOffsetUnits: off * 2,
     uniforms: { B: tB, W: tW, rect, lean, map: { value: map }, k: { value: 1 } },
     vertexShader: `${LEAN} varying vec2 vUv;varying vec4 at;void main(){vUv=uv;gl_Position=placed(modelViewMatrix*vec4(position,1.),at);}`,
     fragmentShader: `${LAY} uniform sampler2D map;uniform float k;varying vec2 vUv;varying vec4 at;void main(){vec2 u=at.xy/at.w*.5+.5;vec4 m=texture2D(map,vUv);vec3 b=texture2D(B,u).rgb,w=texture2D(W,u).rgb;if(m.a*k<.01)discard;gl_FragColor=vec4(b+(w-b)*lay(m.rgb),m.a*k);}` });
@@ -134,7 +144,7 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
 
   async function load(name) {
     if (era === name) return waiting;
-    finish(); era = name; const me = ++turn; drop();
+    finish(); era = name; const me = ++turn; drop(); PLACES.forEach(k => printed(k, null));   // another era, another kind of box
     waiting = (async () => {
       const at = await (await get(`${name}/room.json`)).json();
       const list = ['b', 'w', 'depth', ...(at.off ? ['off'] : []), ...(name === 'tokyo' ? ['a', 'city'] : [])], films = ['swap', ...['arm', 'loop', 'light'].filter(k => at[k])];
@@ -199,8 +209,7 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
     const i = Math.max(0, Math.min(last, c.at));
     if (i !== sw.frame) {
       sw.frame = i; const f = info.frames[i]; stand(f);
-      if (f.b || info.frames[60].b || info.frames[110].b) { if (sw.old) setAt(sw.old, f.a); setAt(sw.other, f.b); }
-      else { const late = i > 105; if (sw.old) setAt(sw.old, late ? null : f.a); setAt(sw.other, late ? f.a : null); }      // one player only: it is picked up, and shows the new song
+      if (sw.old) setAt(sw.old, f.a); setAt(sw.other, f.b);
       if (i > 60) mean('next');
     }
     if (i >= last) finish();
@@ -218,8 +227,8 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
     const uri = track?.uri || track?.name || null; if (uris[where] === uri && (uri || uris[where] === null)) return;
     const u = sleeves[where].material.uniforms, old = u.map.value; uris[where] = uri; arts[where] = null; if (old !== blank && !Object.values(sleeves).some(s => s !== sleeves[where] && s.material.uniforms.map.value === old)) old.dispose();
     if (!track) { u.map.value = blank; return; }
-    let t = null; const c = coverCanvas(track, color, () => { if (t) { t.needsUpdate = true; if (arts.now === c && !sw) mean('now'); } }, { size: 1024 });
-    t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; u.map.value = t; arts[where] = c; if (where === 'now') mean('now');
+    let t = null; const here = era, c = coverCanvas(track, color, () => { if (t) { if (t.image !== c) t.image = front(here, c, track); t.needsUpdate = true; if (arts.now === c && !sw) mean('now'); } }, { size: 1024 });
+    t = new THREE.CanvasTexture(front(here, c, track)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; u.map.value = t; arts[where] = c; if (where === 'now') mean('now');
   }
   function mean(where) { const c = arts[where]; if (!c) return; try { smallG.drawImage(c, 0, 0, 8, 8); const d = smallG.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } hue.to.setRGB(r / 64 / 255, g / 64 / 255, b / 64 / 255, THREE.SRGBColorSpace); } catch { /* keep the last one */ } }
 
