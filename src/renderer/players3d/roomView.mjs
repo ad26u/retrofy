@@ -168,7 +168,7 @@ export function createRoomView(host) {
     return { key, goal, part };
   }
   function lay(rt, base, list) {
-    renderer.setRenderTarget(rt); renderer.setViewport(0, 0, rt.width, rt.height);
+    renderer.setRenderTarget(rt);   // it brings its own size; setViewport here would count the screen's scale twice
     quad.material = copyM; copyM.uniforms.t.value = base; renderer.render(one, flat);
     quad.material = partM; for (const [t, box, k] of list) { if (!t || k <= 0) continue; partM.uniforms.t.value = t; partM.uniforms.box.value.copy(boxOf(box)); partM.uniforms.k.value = k; renderer.render(one, flat); }
     renderer.setRenderTarget(null);
@@ -213,7 +213,7 @@ export function createRoomView(host) {
   // ---------- the words ----------
   let lyr = null, song = null, show = true; const said = { key: null, step: -1, fade: 1, next: null };
   function write(ms, dt) {
-    const want = show && song ? sayAt(lyr, ms, song) : { key: 'off', text: '', part: 1 };
+    const want = show ? sayAt(song ? lyr : null, ms, song || { uri: 'none', name: 'Retrofy' }) : { key: 'off', text: '', part: 1 };
     if (want.key !== said.key) {
       said.fade -= dt / .22;                                      // the old line goes, then the new one is there
       if (said.fade > 0 && said.key !== null) { wordM.uniforms.k.value = said.fade; return true; }
