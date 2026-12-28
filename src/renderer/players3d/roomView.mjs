@@ -72,17 +72,18 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
   // ---------- the room put together: at rest, plus whatever is moving ----------
   const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), one = new THREE.Scene(); quad.frustumCulled = false; one.add(quad);
   const V4 = () => ({ value: new THREE.Vector4(0, 0, 1, 1) }), T = () => ({ value: black }), F = v => ({ value: v });
-  const mixM = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { rest: T(), restB: T(), cover: T(), off: T(), swap: T(), arm: T(), lava0: T(), lava1: T(), sun0: T(), sun1: T(), sbox: V4(), abox: V4(), lbox: V4(), p: F(0), planes: F(2), son: F(0), aon: F(0), lon: F(0), lf: F(0), gon: F(0), gf: F(0), lamp: F(1), hasOff: F(0), hasCover: F(0), sh: F(700), ah: F(300) },
-    vertexShader: FULL, fragmentShader: `uniform sampler2D rest,restB,cover,off,swap,arm,lava0,lava1,sun0,sun1;uniform vec4 sbox,abox,lbox;uniform float p,planes,son,aon,lon,lf,gon,gf,lamp,hasOff,hasCover,sh,ah;varying vec2 vUv;
+  const mixM = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { rest: T(), restB: T(), restW: T(), cover: T(), off: T(), swap: T(), arm: T(), lava0: T(), lava1: T(), sun0: T(), sun1: T(), sbox: V4(), abox: V4(), lbox: V4(), p: F(0), planes: F(2), son: F(0), aon: F(0), lon: F(0), lf: F(0), gon: F(0), gf: F(0), lamp: F(1), hasOff: F(0), hasCover: F(0), sh: F(700), ah: F(300) },
+    vertexShader: FULL, fragmentShader: `uniform sampler2D rest,restB,restW,cover,off,swap,arm,lava0,lava1,sun0,sun1;uniform vec4 sbox,abox,lbox;uniform float p,planes,son,aon,lon,lf,gon,gf,lamp,hasOff,hasCover,sh,ah;varying vec2 vUv;
       vec2 into(vec4 b){return vec2((vUv.x-b.x)/(b.z-b.x),((1.-vUv.y)-b.y)/(b.w-b.y));}
       bool within(vec2 q){return q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.;}
       vec2 film(vec2 q,float k,float n,float h){return vec2(q.x,(k+clamp(q.y,.75/h,1.-.75/h))/n);}
       float far(vec3 a,vec3 b){vec3 d=abs(a-b);return max(d.x,max(d.y,d.z));}
-      void main(){vec3 r=texture2D(rest,vUv).rgb,rb=texture2D(restB,vUv).rgb,c=r;float a=hasCover>.5?texture2D(cover,vUv).r:1.,moved=0.;
+      void main(){vec3 r=texture2D(rest,vUv).rgb,rb=texture2D(restB,vUv).rgb,c=r;float a=hasCover>.5?texture2D(cover,vUv).r:1.,moved=0.,own=0.;
         if(aon>.5){vec2 q=into(abox);if(within(q)){vec3 f=texture2D(arm,film(q,p,2.,ah)).rgb;c=mix(c,f,smoothstep(.008,.03,far(f,r)));}}
         if(lon>.5){vec2 q=into(lbox);if(within(q)){vec2 e=smoothstep(vec2(0.),vec2(.06),q)*smoothstep(vec2(1.),vec2(.94),q);vec3 f=mix(texture2D(lava0,q).rgb,texture2D(lava1,q).rgb,lf);c+=(f-rb)*e.x*e.y;}}
-        if(son>.5){vec2 q=into(sbox);if(within(q)){vec3 f=texture2D(swap,film(q,p,planes,sh)).rgb;moved=smoothstep(.012,.035,far(f,r))*smoothstep(0.,.02,q.y);c=mix(c,f,moved);if(planes>2.5)a=mix(a,texture2D(swap,film(q,2.,planes,sh)).r,smoothstep(0.,.02,q.y));}}
-        if(gon>.5){vec2 q=vec2(vUv.x,1.-vUv.y);vec3 g=exp2((mix(texture2D(sun0,q).rgb,texture2D(sun1,q).rgb,gf)*255.-128.)/40.);c=(c+.0235)*mix(g,vec3(1.),moved)-.0235;}
+        if(son>.5){vec2 q=into(sbox);if(within(q)){vec3 f=texture2D(swap,film(q,p,planes,sh)).rgb;own=smoothstep(.04,.14,max(far(texture2D(swap,film(q,0.,planes,sh)).rgb,rb),far(texture2D(swap,film(q,1.,planes,sh)).rgb,texture2D(restW,vUv).rgb)));moved=smoothstep(.012,.035,far(f,r))*smoothstep(0.,.02,q.y);c=mix(c,f,moved);if(planes>2.5)a=mix(a,texture2D(swap,film(q,2.,planes,sh)).r,smoothstep(0.,.02,q.y));}}
+        if(gon>.5){vec2 q=vec2(vUv.x,1.-vUv.y);vec3 v=(mix(texture2D(sun0,q).rgb,texture2D(sun1,q).rgb,gf)*255.-128.)/127.,d=v*abs(v)*(1.-own);
+          vec3 rw=texture2D(restW,vUv).rgb;c+=d;if(p<.5)c-=max(rw-rb-.012,0.)*clamp(d/(rw+.03),-1.,6.);c=max(c,0.);}   // measured with white covers: a black one shows only its part of it
         if(hasOff>.5)c*=mix((texture2D(off,vUv).rgb+.012)/(r+.012),vec3(1.),lamp);
         gl_FragColor=vec4(c,p<.5?a:moved);}` });
   const base = wet => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { B: tB, W: tW, D: T(), rect, lean, avg: { value: new THREE.Color(.3, .3, .3) }, hov: { value: new THREE.Vector4(-1, -1, 1, 1) }, hk: F(0), press: F(0), seed: F(0), blur: F(0),
@@ -156,7 +157,7 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
       list.forEach((n, i) => { tex[n] = plate(got[i], n === 'city'); });
       films.forEach((n, i) => { clips[n] = n === 'swap' ? film(bufs[i], 30, 3) : n === 'arm' ? film(bufs[i], 4, 0) : film(bufs[i], 24, 0, true); });
       info = at; bigB = target(got[0].width, got[0].height); bigW = target(got[1].width, got[1].height); tB.value = bigB.texture; tW.value = bigW.texture;
-      const u = mixM.uniforms; u.restB.value = tex.b; u.hasOff.value = tex.off ? 1 : 0; u.cover.value = tex.a || black; u.hasCover.value = tex.a ? 1 : 0;
+      const u = mixM.uniforms; u.restB.value = tex.b; u.restW.value = tex.w; u.hasOff.value = tex.off ? 1 : 0; u.cover.value = tex.a || black; u.hasCover.value = tex.a ? 1 : 0;
       u.sbox.value.set(...at.swap.box); u.planes.value = at.swap.planes; u.sh.value = clips.swap.clip.h / at.swap.planes; if (at.arm) { u.abox.value.set(...at.arm.box); u.ah.value = clips.arm.clip.h / 2; } if (at.loop) u.lbox.value.set(...at.loop.box);
       camera.fov = 2 * Math.atan(Math.tan(at.cam.hfov * Math.PI / 360) / (16 / 9)) * 180 / Math.PI; camera.updateProjectionMatrix();
       camera.position.set(...at.cam.pos); camera.lookAt(...at.cam.look); camera.updateMatrixWorld();
