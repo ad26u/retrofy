@@ -102,7 +102,7 @@ elif era=='aero':
     b=snap(join(bs)); info['parts']['lid']=dict(box=b,states=A)
     for i,x in enumerate(A): pose(hi,x=x); both(f'lid{i}',b,False)
 elif era=='ipod':
-    b=snap(join([box(kids(media),.03),[.30,.42,.66,.90]])); hide(media,True); info['parts']['lid']=dict(box=b,states=[0]); both('lid0',b,False)
+    b=snap(join([box(kids(media),.03),[.352,.42,.66,.90]])); b[0]=max(b[0],901/2560); hide(media,True); info['parts']['lid']=dict(box=b,states=[0]); both('lid0',b,False)
 elif era=='tokyo':
     b=snap([.10,.02,.40,.36]); info['parts']['clear']=dict(box=b); words(255); both('clear',b,False); words(0)
 if era=='vinyls':

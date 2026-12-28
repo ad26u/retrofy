@@ -52,3 +52,11 @@ test('every room has all its pictures', () => {
   }
   for (const e of Object.values(ROOM_OF)) for (const m of ['day', 'night']) for (const k of ['wall', 'table']) expect(fs.existsSync(`src/renderer/sets/${e}-${m}-${k}.webp`), `${e}-${m}-${k}`).toBe(true);
 });
+test('no moving part\'s picture reaches over the cover (it would bring its own black one)', () => {
+  for (const era of Object.values(ROOM_OF)) {
+    const { cam, cover, parts } = JSON.parse(fs.readFileSync(`src/renderer/rooms/${era}/room.json`, 'utf8'));
+    const d = cam.look.map((v, i) => v - cam.pos[i]), f = d.map(v => v / Math.hypot(...d)), r = [-f[2], 0, f[0]].map((v, _, a) => v / Math.hypot(...a));   // the camera stands level
+    const right = Math.max(...cover.map(c => { const q = c.map((v, i) => v - cam.pos[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; return .5 + dot(q, r) / dot(q, f) / Math.tan(cam.hfov * Math.PI / 360) / 2; }));
+    for (const k of ['arm', 'lid', 'empty']) if (parts[k]) expect(parts[k].box[0], `${era}/${k}`).toBeGreaterThanOrEqual(right);
+  }
+});
