@@ -198,9 +198,9 @@ const settled = () => new Promise(res => {
 });
 // the window has changed size: the way into the room starts once the picture runs smoothly again
 const calm = () => new Promise(res => {
-  let last = performance.now(), good = 0;
-  const f = now => { good = now - last < 19 ? good + 1 : 0; last = now; if (good >= 3) res(); else requestAnimationFrame(f); };
-  requestAnimationFrame(f); setTimeout(res, 420);
+  const t0 = performance.now(); let last = t0, good = 0;
+  const f = now => { good = now - t0 > 150 && now - last < 19 ? good + 1 : 0; last = now; if (good >= 8) res(); else requestAnimationFrame(f); };
+  requestAnimationFrame(f); setTimeout(res, 600);
 });
 function glide(on) {
   const change = () => { document.body.classList.toggle('focus', on); document.body.classList.remove('idle'); };
