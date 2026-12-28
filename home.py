@@ -67,4 +67,4 @@ def go(name,out,W,spp,what):
         t=slab(520,120,5,desk,.6,.5,at=(0,-52,-62)); t.name='table'; s.render.film_transparent=True
         camera((0,-262,-14),(0,-50,-57),62); s.camera.data.dof.use_dof=False; s.camera.data.lens=62; shot(f'{out}/{name}-desk.png',W,round(W*.24),spp,ex); s.render.film_transparent=False
 a=sys.argv[sys.argv.index('--')+1:]
-for n in a[0].split(','): go(n,a[1],int(a[2]),int(a[3]),a[4] if len(a)>4 else 'wall,env,desk')
+for n in a[0].split(','): go(n,os.path.abspath(a[1]),int(a[2]),int(a[3]),a[4] if len(a)>4 else 'wall,env,desk')
