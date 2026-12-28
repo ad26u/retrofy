@@ -26,10 +26,11 @@ def calm(f,r,lo=2.5,hi=7):   # what has not moved is the resting picture itself:
     d=np.abs(f-r).max(-1).astype(np.uint8); d=np.asarray(Image.fromarray(d).filter(ImageFilter.GaussianBlur(1.6)).filter(ImageFilter.MaxFilter(5)),np.float32); m=np.clip((d-lo)/(hi-lo),0,1)[...,None]; return r+(f-r)*m
 s=info.get('swap')
 if s and have('s000b'):
-    n=s['n']; f0,_=rgb('s000b'); h,w=f0.shape[:2]; h-=h%2; rb,ra=still('b',f0.shape,s['box']); rw,_=still('w',f0.shape,s['box']); planes=3 if tokyo else 2
+    n=s['n']; f0,_=rgb('s000b'); w=f0.shape[1]; h=round((s['box'][3]-s['box'][1])*w*9/16); f0=np.zeros((h,w,3)); h-=h%2; rb,ra=still('b',f0.shape,s['box']); rw,_=still('w',f0.shape,s['box']); planes=3 if tokyo else 2
+    def full(x,r): return x if x.shape[0]==r.shape[0] else np.concatenate([r[:r.shape[0]-x.shape[0]],x])   # what lies above a lower cut is at rest
     def go():
         for i in range(n):
-            b,a=rgb(near(0,lambda k:f's{k:03d}b',i)); wh,_=rgb(near(0,lambda k:f's{k:03d}w',i)); L=[calm(b,rb)[:h],calm(wh,rw)[:h]]
+            b,a=rgb(near(0,lambda k:f's{k:03d}b',i)); wh,_=rgb(near(0,lambda k:f's{k:03d}w',i)); b,wh,a=full(b,rb),full(wh,rw),full(a,ra); L=[calm(b,rb)[:h],calm(wh,rw)[:h]]
             if tokyo: L.append(np.repeat(a[:h,:,None],3,2))
             yield np.concatenate(L)
     film('swap',go(),w,h*planes,60,30,19); s['planes']=planes
@@ -47,9 +48,9 @@ l=info.get('loop')
 if l and have('l000'):
     f0,_=rgb('l000'); h,w=f0.shape[:2]; film('loop',(rgb(near(0,lambda k:f'l{k:03d}',i))[0] for i in range(l['n'])),w,h-h%2,l['fps'],24,20)
 g=info.get('light')
-if g and have('g000'):
-    f0,_=rgb('g000'); h,w=f0.shape[:2]; soft=lambda f: np.asarray(Image.fromarray(np.clip(f,0,255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)),np.float32); r0=soft(f0)
-    film('light',(np.clip(128*(soft(rgb(near(0,lambda k:f'g{k:03d}',i))[0])+6)/(r0+6),0,255)[:h-h%2] for i in range(g['n'])),w,h-h%2,g['fps'],24,20)   # how much brighter or darker than at rest: 128 is the same
+if g and have('h000'):
+    f0,_=rgb('h000'); h,w=f0.shape[:2]; soft=lambda f: np.asarray(Image.fromarray(np.clip(f,0,255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)),np.float32); r0=soft(f0)
+    film('light',(np.clip(128+40*np.log2((soft(rgb(near(0,lambda k:f'h{k:03d}',i))[0])+6)/(r0+6)),0,255)[:h-h%2] for i in range(g['n'])),w,h-h%2,g['fps'],24,20)   # how much brighter or darker than at rest, in stops: 128 is the same, 40 more is twice the light
 if have('off') and era!='aero': info['off']=True
 fr=json.load(open(f'{src}/swap.json')); info['frames']=fr
 json.dump(info,open(f'{dst}/room.json','w'),separators=(',',':')); print(era,'packed',round(sum(os.path.getsize(f) for f in glob.glob(f'{dst}/*'))/1e6,1),'MB',flush=True)
