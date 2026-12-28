@@ -2,7 +2,8 @@
 # Every picture that already exists is skipped, so it can be stopped and started again at any time.
 import sys,os,json,time; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import room2,themes; from room2 import kids; from kit import *; from bpy_extras.object_utils import world_to_camera_view as w2c
 a=sys.argv[sys.argv.index('--')+1:]; era,OUT,what=a[0],os.path.abspath(a[1]),a[2].split(','); K=float(a[3]) if len(a)>3 else 1; QUICK=len(a)>3
-R=themes.ALL[era](); sc=C.scene; r=sc.render; G=gpu(); cam=sc.camera; EX,LOOK=R.look; REST=time.sleep
+R=themes.ALL[era](); sc=C.scene; r=sc.render; G=gpu(); cam=sc.camera; EX,LOOK=R.look
+if not os.path.exists(f'{OUT}/off.png') and era!='aero' and not QUICK or not os.path.exists(f'{OUT}/depth.png'): what=['still']+what
 sc.cycles.denoising_use_gpu=bool(G); r.use_persistent_data=True; os.makedirs(OUT,exist_ok=True); W=int(2560*K)//16*16; WC=int(1920*K)//16*16
 if era=='tokyo':   # what is outside the window is drawn live; here it only gives light
     R.pane.hide_render=True; R.city.visible_camera=False; r.film_transparent=True

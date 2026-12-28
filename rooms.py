@@ -138,6 +138,7 @@ def aero():
     area((-200,-60,190),(0,20,10),12,8600,(1,.95,.86),spread=rad(60)); area((60,-170,120),(0,10,10),170,330,(.72,.90,1)); area((0,-40,190),(0,10,0),130,200,(.8,.94,1)); area((40,56,0),(40,60,40),200,160,(.4,1,.75),size_y=5)
     camera((-2,-150,60),(-2,20,25),44,f=8,focus=(4,2,10)); return -.75,'AgX - Medium High Contrast'
 def city():
+    if os.path.exists(T+'city.png'): return   # already drawn
     from PIL import Image,ImageDraw,ImageFilter; import numpy as np
     random.seed(21); W,H=3000,1500; im=Image.new('RGB',(W,H),(7,9,20)); d=ImageDraw.Draw(im)
     for y in range(H): d.line([0,y,W,y],fill=(int(8+34*y/H),int(10+14*y/H),int(26+30*y/H)))
