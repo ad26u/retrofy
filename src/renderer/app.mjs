@@ -196,6 +196,12 @@ const settled = () => new Promise(res => {
   document.addEventListener('fullscreenchange', done, { once: true });
   setTimeout(res, 450);
 });
+// the window has changed size: the way into the room starts once the picture runs smoothly again
+const calm = () => new Promise(res => {
+  let last = performance.now(), good = 0;
+  const f = now => { good = now - last < 19 ? good + 1 : 0; last = now; if (good >= 3) res(); else requestAnimationFrame(f); };
+  requestAnimationFrame(f); setTimeout(res, 420);
+});
 function glide(on) {
   const change = () => { document.body.classList.toggle('focus', on); document.body.classList.remove('idle'); };
   if (!document.startViewTransition) { change(); return Promise.resolve(); }
@@ -220,7 +226,7 @@ function setFocus(on) {
     if (fs && !document.fullscreenElement) {
       const ready = settled();
       try { document.documentElement.requestFullscreen().catch(() => {}); } catch {}
-      ready.then(walkIn);
+      ready.then(calm).then(walkIn);
     } else if (room) walkIn(); else { glide(true); refreshNext(); }
   } else {
     glide(false).then(() => { try { if (fs && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch {} });

@@ -39,7 +39,7 @@ export function build() {
     const wh = grp(pl, [0, -3.55, .74]); wh.rotation.x = Math.PI / 2; put(wh, G.gap, gapM, [0, .006, 0], null, false); const wheel = grp(wh), hub = grp(wh); put(wheel, G.wheel, M.wheel, [0, .02, 0], null, false); put(hub, G.hub, M.white, [0, .02, 0], null, false); put(wh, G.gap2, gapM, [0, .012, 0], null, false);
     print(pl, 6.3, 6.3, c => { c.fillStyle = '#8b9096'; c.font = `600 .56px ${F}`; c.textAlign = 'center'; c.fillText('MENU', 3.15, .98); icon(c, 'prev', .98, 3.15, .34); icon(c, 'next', 5.32, 3.15, .34); icon(c, 'play', 2.88, 5.36, .34); icon(c, 'pause', 3.5, 5.36, .34); }, [0, -3.55, .8]);
     const m = { g, wheel, hub, pl, song: null, art: null, power: 1, tip: { x: 0, v: 0 } };
-    m.set = (tr, col) => { m.song = tr; m.power = 0; m.art = coverCanvas(tr, col, () => { m.fresh = true; }); };
+    m.set = (tr, col) => { m.song = tr; m.power = 0; m.art = coverCanvas(tr, col, () => { m.fresh = true; }); m.draw({}); };   // off until it sits in the dock: never the last song's picture
     m.draw = s => {
       const g = scr.g; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, 720, 560); if (m.power <= 0) { scr.t.needsUpdate = true; return; }
       g.globalAlpha = Math.min(1, m.power); g.fillStyle = '#fff'; g.fillRect(0, 0, 720, 560); const k = g.createLinearGradient(0, 0, 0, 62); k.addColorStop(0, '#f6f7f8'); k.addColorStop(1, '#cfd3d8'); g.fillStyle = k; g.fillRect(0, 0, 720, 62);

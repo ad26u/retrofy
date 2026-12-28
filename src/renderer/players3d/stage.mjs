@@ -98,6 +98,12 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     idle(step);
   }
 
+  // the room next door is made ready while you are still at the shelf
+  let aheadT = 0;
+  function ahead() {
+    clearTimeout(aheadT); const name = style;
+    aheadT = setTimeout(() => idle(async () => { if (style !== name || inFocus() || document.hidden) return; try { if (await self.prepareRoom()) await room.warm?.(); } catch { /* it is made ready on the way in, then */ } }), 1200);
+  }
   // in the room the song is changed by the room itself: out of the player, into its sleeve, onto the pile, and the next one in
   function changeInRoom(track, color) {
     const r = room; r.change(track, color).then(() => { wake(); if (pending) { const p = pending; pending = null; if (roomOn && room === r) changeInRoom(p.track, p.color); else dev?.insert(p.track, p.color); return; } api.started(); });
@@ -298,7 +304,7 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     });
   }
 
-  return {
+  const self = {
     canvas,
     get style() { return style; },
     get busy() { return !!dev?.busy || (roomOn && !!room.busy); },
@@ -326,7 +332,7 @@ export function createStage(host, { roomView = createRoomView } = {}) {
       dev = next; scene.add(dev.root); dev.setVolume?.(vol);
       if (track) { dev.place(track, color); dev.setPlaying(want); } else if (dev.loaded) dev.eject?.();
       size(); wake(); openRoom();
-      warmTheRest();
+      warmTheRest(); ahead();
     },
     // The song goes in: the old media comes out while the new one is brought in, like a hand trading one for another.
     insert(track, color) {
@@ -376,4 +382,5 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     },
     destroy() { room?.destroy(); cancelAnimationFrame(raf); ro?.disconnect(); document.removeEventListener('visibilitychange', wake); cache.forEach(p => p.then(d => dispose(d.root))); renderer.dispose(); canvas.remove(); },
   };
+  return self;
 }

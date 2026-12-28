@@ -143,7 +143,8 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
     } });
     return f;
   }
-  function drop() { Object.values(tex).forEach(t => { t.image?.close?.(); t.dispose(); }); tex = {}; Object.values(clips).forEach(f => { f.clip.close(); f.a.dispose(); f.b?.dispose(); }); clips = {}; bigB?.dispose(); bigW?.dispose(); bigB = bigW = null; ready = false; info = null; }
+  function drop() { Object.values(tex).forEach(t => { t.image?.close?.(); t.dispose(); }); tex = {}; Object.values(clips).forEach(f => { f.clip.close(); f.a.dispose(); f.b?.dispose(); }); clips = {}; bigB?.dispose(); bigW?.dispose(); bigB = bigW = null; ready = false; info = null;
+    for (const k of ['rest', 'restB', 'restW', 'cover', 'off', 'swap', 'arm', 'lava0', 'lava1', 'sun0', 'sun1']) mixM.uniforms[k].value = black; tB.value = tW.value = black; }
 
   async function load(name) {
     if (era === name) return waiting;
@@ -171,6 +172,15 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
     })();
     waiting.catch(() => { if (me === turn) { era = null; waiting = null; } });
     return waiting;
+  }
+  // Everything the room needs goes to the graphics card ahead of time, a piece per frame, so walking in never waits for it.
+  const spare = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), [holdM, noneM, lightM(null), paperM(blank)]); [0, 1, 2, 3].forEach(i => spare.geometry.addGroup(0, 6, i)); spare.frustumCulled = false; spare.visible = false; spare.position.z = -400; scene.add(spare);
+  async function warm() {
+    const me = turn, next = () => new Promise(f => requestAnimationFrame(f)), same = () => me === turn && ready && !device;
+    for (const t of Object.values(tex)) { await next(); if (!same()) return; renderer.initTexture(t); }
+    await next(); if (!same()) return; resize(); compose();
+    await next(); if (!same()) return; quad.material = baseM; renderer.render(one, flat);
+    await next(); if (!same()) return; spare.visible = true; renderer.render(scene, camera); spare.visible = false;
   }
   const stand = f => { for (const k of PLACES) corners(sleeves[k], f.q[k]); };
 
@@ -243,7 +253,7 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
   }
   function compose() {
     const u = mixM.uniforms, P = info;
-    if (P.arm) { clips.arm.clip.seek(armFrame(P.arm, device.parts.swing.rotation.y, device.parts.lift.rotation.x)); u.arm.value = clips.arm.a; u.aon.value = clips.arm.at > 0 ? 1 : 0; } else u.aon.value = 0;
+    if (P.arm && device) { clips.arm.clip.seek(armFrame(P.arm, device.parts.swing.rotation.y, device.parts.lift.rotation.x)); u.arm.value = clips.arm.a; u.aon.value = clips.arm.at > 0 ? 1 : 0; } else u.aon.value = 0;
     if (!P.loop) u.lon.value = 0; else { u.lava0.value = clips.loop.b; u.lava1.value = clips.loop.a; } if (!P.light) u.gon.value = 0; else { u.sun0.value = clips.light.b; u.sun1.value = clips.light.a; }
     u.swap.value = clips.swap.a; u.son.value = sw?.dressed ? 1 : 0; u.lamp.value = lamp.k * lamp.k * (3 - 2 * lamp.k);
     if (!stale) return; stale = false; quad.material = mixM;
@@ -301,7 +311,7 @@ export function createRoomView(host, { clipOf = createClip } = {}) {
   }
   let seed = 0, flash = 0; const own = new THREE.Vector2();
   return {
-    canvas, camera, load, attach, detach, hover, change,
+    canvas, camera, load, warm, attach, detach, hover, change,
     get ready() { return ready; }, get era() { return era; }, get busy() { return !!sw; },
     get ambient() { return flow > .01 || in_.k > 0; },     // something slow is moving: smooth is enough, every frame is not needed
     pressed() { hov.press = 1; },
