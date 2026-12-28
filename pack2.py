@@ -12,12 +12,14 @@ def film(name,frames,w,h,fps,gop,crf):
     n=0
     for f in frames: assert f.shape==(h,w,3),(f.shape,h,w); p.stdin.write(np.clip(f+.5,0,255).astype(np.uint8).tobytes()); n+=1
     p.stdin.close(); assert p.wait()==0; os.replace(f'{dst}/{name}.tmp.ivf',f'{dst}/{name}.ivf'); print(era,name,n,w,h,round(os.path.getsize(f'{dst}/{name}.ivf')/1e6,2),'MB',flush=True)
+only=os.environ.get('ONLY')
+if only: _have=have; have=lambda n: _have(n) and n[0]=={'light':'h','loop':'l','arm':'a','swap':'s'}[only]
 for n in ('b','w','off','offw'):
     if have(n): im=Image.open(f'{src}/{n}.png'); im=im.convert('RGBA' if tokyo and n=='b' else 'RGB'); im.save(f'{dst}/{n}.webp',quality=94,method=6,exact=True)
 if tokyo:   # colour times cover for the others too
     for n in ('w','off','offw'): Image.fromarray(np.clip(rgb(n)[0]+.5,0,255).astype(np.uint8)).save(f'{dst}/{n}.webp',quality=94,method=6)
     c,a=rgb('b'); Image.fromarray(np.clip(c+.5,0,255).astype(np.uint8)).save(f'{dst}/b.webp',quality=94,method=6); Image.fromarray(a.astype(np.uint8)).save(f'{dst}/a.webp',lossless=True); Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'tex','city.png')).convert('RGB').save(f'{dst}/city.webp',quality=90)
-d=Image.open(f'{src}/depth.png').convert('L').filter(ImageFilter.GaussianBlur(1.2)); d.save(f'{dst}/depth.webp',quality=92)
+if not only: d=Image.open(f'{src}/depth.png').convert('L').filter(ImageFilter.GaussianBlur(1.2)); d.save(f'{dst}/depth.webp',quality=92)
 def still(n,like,box):   # the resting picture, cut and sized like a frame of the film
     im=Image.open(f'{src}/{n}.png').convert('RGBA'); W,H=im.size; a=np.asarray(im,np.float32); a=np.dstack([a[...,:3]*(a[...,3:]/255 if tokyo else 1),a[...,3:]]).astype(np.uint8)
     im=Image.fromarray(a,'RGBA').crop((round(box[0]*W),round(box[1]*H),round(box[2]*W),round(box[3]*H))).resize((like[1],like[0]),Image.LANCZOS); a=np.asarray(im,np.float32); return a[...,:3],a[...,3]
@@ -47,10 +49,11 @@ l=info.get('loop')
 if l and have('l000'):
     f0,_=rgb('l000'); h,w=f0.shape[:2]; film('loop',(rgb(near(0,lambda k:f'l{k:03d}',i))[0] for i in range(l['n'])),w,h-h%2,l['fps'],24,20)
 g=info.get('light')
-if g and have('h000'):
-    f0,_=rgb('h000'); h,w=f0.shape[:2]; soft=lambda f: np.asarray(Image.fromarray(np.clip(f,0,255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)),np.float32); r0=soft(f0)
-    film('light',(np.clip(128+40*np.log2((soft(rgb(near(0,lambda k:f'h{k:03d}',i))[0])+6)/(r0+6)),0,255)[:h-h%2] for i in range(g['n'])),w,h-h%2,g['fps'],24,20)   # how much brighter or darker than at rest, in stops: 128 is the same, 40 more is twice the light
-info['off']=have('offw')
+if g and have('h000'):   # what the moving light adds or takes away, against the resting picture: 128 is nothing, and small changes get most of the steps
+    f0,_=rgb('h000'); h,w=f0.shape[:2]; soft=lambda f: np.asarray(Image.fromarray(np.clip(f,0,255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)),np.float32); r0=soft(f0)
+    def go():
+        for i in range(g['n']): d=(soft(rgb(near(0,lambda k:f'h{k:03d}',i))[0])-r0)/255; yield (128+127*np.sign(d)*np.sqrt(np.abs(d)))[:h-h%2]
+    film('light',go(),w,h-h%2,g['fps'],24,12)
 for k in('loop','light'):
     if k in info and not os.path.exists(f'{dst}/{k}.ivf'): del info[k]
 fr=json.load(open(f'{src}/swap.json')); info['frames']=fr
