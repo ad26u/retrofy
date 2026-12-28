@@ -23,11 +23,11 @@ export const RAIN = `
   vec3 rainy(vec2 u){
     vec2 p=vec2(u.x*1.7778,u.y);vec3 a=run(p,1.,1.),b=run(p+3.7,1.7,5.),c=still(p,26.),d=still(p+1.3,52.);
     vec2 w=hitz(ray(u),pane.w),sq=vec2((w.x-pane.x)/pane.z,1.-(pane.y-w.y)/(pane.z/2.4));float ink=0.,halo=0.;
-    if(sq.x>-.15&&sq.x<1.15&&sq.y>-.3&&sq.y<1.3){ink=pow(texture2D(sheet,sq).a,.7)*said;for(int i=0;i<28;i++){float t=float(i)*2.399963,r=sqrt((float(i)+.5)/28.)*.075;vec2 z=sq+vec2(cos(t),sin(t)*2.4)*r,e=smoothstep(vec2(-.004),vec2(.03),z)*smoothstep(vec2(1.004),vec2(.97),z);halo+=textureLod(sheet,clamp(z,0.,1.),5.).a*e.x*e.y;}halo=smoothstep(.0,.40,sqrt(halo/28.))*said;}
+    if(sq.x>-.15&&sq.x<1.15&&sq.y>-.3&&sq.y<1.3){ink=pow(texture2D(sheet,sq).a,.7)*said;for(int i=0;i<28;i++){float t=float(i)*2.399963,r=sqrt((float(i)+.5)/28.)*.075;vec2 z=sq+vec2(cos(t),sin(t)*2.4)*r,e=smoothstep(vec2(-.004),vec2(.03),z)*smoothstep(vec2(1.004),vec2(.97),z);halo+=textureLod(sheet,clamp(z,0.,1.),5.).a*e.x*e.y;}halo=smoothstep(.05,.58,sqrt(halo/28.))*said;}
     float rub=texture2D(wipe,u).r;c*=1.-halo*.8;d*=1.-halo*.8;
     float clear=max(max(max(a.z,b.z),max(c.z,d.z*.8)),max(ink,rub*.92));vec2 bend=a.xy+b.xy+c.xy+d.xy*.6;
     vec2 v=u+bend*vec2(.030,.053);
-    vec3 fog=outside(u,5.6)*.80+outside(u,7.5)*.22+vec3(.030,.040,.075);fog=mix(fog,vec3(.56,.61,.76),halo*.72);   // breathed on, so the words stand out
+    vec3 fog=outside(u,5.6)*.80+outside(u,7.5)*.22+vec3(.030,.040,.075);fog=mix(fog,vec3(.58,.63,.78),halo*.85);   // breathed on, so the words stand out
     float st=fall(p*vec2(1.,1.),46.,5.2)*.10+fall(p+.37,80.,4.1)*.06;
     vec3 sharp=outside(v,1.2)+st*vec3(.7,.8,1.);sharp=mix(sharp,vec3(.02,.03,.09)+sharp*.16,ink*(1.-rub));
     vec3 col=mix(fog+st*.35,sharp,smoothstep(.0,.9,clear));
