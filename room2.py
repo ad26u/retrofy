@@ -33,6 +33,23 @@ def show(o,on):
 def sleeve(name,cover,th=.38,m=None,rough=.34,w=31.4,r=.12):
     g=empty(); g.name='sleeve_'+name; slab(w,w,th,m or D.materials.get('paper') or mat('paper',color=(.75,.72,.66),rough=.7),r,.08,parent=g)
     c=card(w-.1,w-.1,picture('cv_'+name,T+cover,rough=max(.55,rough),coat=0,spec=.22),at=(0,0,th+.005),parent=g); c.name='cover_'+name; return g,c
+def box_(name,cover,m,w,h,th,cw,ch,cx=0,cy=0,clear=None,hinge=False,tray=None,rough=.4):
+    """a case lying on its back: body, and a front that carries the picture and may open on its left edge"""
+    g=empty(); g.name='case_'+name; f=empty((-w/2,0,th),parent=g) if hinge else empty((-w/2,0,th),parent=g); g['lid']=f.name; k=lambda x:x+w/2
+    pic=picture('cv_'+name,T+cover,rough=max(.5,rough),coat=0,spec=.22)
+    if hinge:
+        e=.22; slab(w,h,e,tray or m,.25,.06,parent=g)                                  # the back, then its low walls
+        for x,y,a,b in ((-w/2+e/2,0,e,h),(w/2-e/2,0,e,h),(0,h/2-e/2,w,e),(0,-h/2+e/2,w,e)): slab(a,b,th-.35,clear or m,.08,.03,at=(x,y,.05),parent=g)
+        slab(w,h,.24,clear or m,.25,.06,at=(k(0),0,-.26),parent=f); card(cw+.3,ch+.3,D.materials.get('leaf') or mat('leaf',color=(.8,.79,.76),rough=.7),at=(k(cx),cy,-.29),parent=f)
+        c=card(cw,ch,pic,at=(k(cx),cy,.012),parent=f)
+        if cx>.3: slab(cx*2-.5,h-.3,.05,mat('spine',color=(.03,.03,.035),rough=.35),.05,.02,at=(k(-w/2+cx),0,-.01),parent=f)
+    else: slab(w,h,th,m,.35,.12,parent=g); c=card(cw,ch,pic,at=(k(cx),cy,.008),parent=f)
+    c.name='cover_'+name; return g,c
+def cases(R,files,now,nxt,off,pile,turn,n,kind):
+    """the songs of a room whose music comes in cases; `kind` is what box_ needs"""
+    th=kind['th']; R.now,R.next,R.off=now,nxt,off; R.kind=kind; R.sleeves={a:box_(a,f,**kind) for a,f in zip(('now','next','new'),files)}
+    random.seed(8); R.place=[P(pile[0]+random.uniform(-.9,.9),pile[1]+random.uniform(-.9,.9),(i-1)*(th+.05),0,0,turn+random.uniform(-6,6)) for i in range(n+1)]
+    R.pile=[box_('p%d'%i,files[(i+2)%len(files)],**kind) for i in range(n)]; R.top=R.pile[-1][1]
 def songs(R,files,now,nxt,off,pile=(58,-3),turn=-13,th=.38,n=9,w=31.4,**k):
     """the songs in the room: the next one, the one on, the one after, and the pile of those that are over"""
     R.now,R.next,R.off=now,nxt,off; R.sleeves={a:sleeve(a,f,th,w=w,**k) for a,f in zip(('now','next','new'),files)}
@@ -50,14 +67,16 @@ def pose(R,t):
     R.open(e(0,.42)-e(2.62,3.0))
     if t<=0 or t>=R.len: pass
     for i,(g,c) in enumerate(R.pile): g.matrix_world=mixm(R.place[i+1],R.place[i],e(1.35,1.85))
-    old=path([(.12,R.now),(.42,Matrix.Translation(Vector((0,-3,7))*U)@R.now),(.95,R.meet)],t) if t<.95 else path([(1.2,R.meet),(1.55,R.over),(1.92,R.place[-1])],t)
+    old=path([(.12,R.now),(.42,Matrix.Translation(Vector((0,-3,7))*U)@R.now),(.95,R.meet)],t) if t<.95 else path([(1.2,R.meet),(1.56,R.over),(1.94,R.place[-1])],t)
     S['now'][0].matrix_world=old; S['next'][0].matrix_world=path([(.8,R.next),(1.12,R.step),(1.6,R.now)],t); S['new'][0].matrix_world=path([(1.75,R.off),(2.75,R.next)],t)
-    if not R.one:
-        inside=lambda m,out: m@P(out,0,R.deep)@R.slot
-        a=path([(.26,R.home)]+[(.26+.4*(i+1)/len(R.out),m) for i,m in enumerate(R.out)]+[(.95,inside(R.meet,OUT))],t) if t<.95 else inside(R.meet,OUT*(1-e(.95,1.2)))
-        at(R.a,a); show(R.a,t<1.2); show(R.b,1.6<t)
-        up=R.now@P(0,OUT,R.deep)@R.slot
-        if t>1.6: at(R.b,path([(1.6,inside(R.now,0)),(1.92,up)]+[(1.92+.5*(i+1)/len(R.out),m) for i,m in enumerate(reversed(R.out))]+[(2.66,R.home)],t))
+    if R.hinge or not R.one:
+        ax=R.axis; inside=lambda m,out: m@P(ax[0]*out,ax[1]*out,R.deep+ax[2]*out)@R.slot; O=R.far
+        if R.hinge:   # the case opens like a book for it, and closes again
+            lid=lambda g,k: setattr(D.objects[g['lid']],'rotation_euler',(0,rad(-R.hinge)*k,0))
+            lid(S['now'][0],e(.62,.95)-e(1.12,1.36)); lid(S['next'][0],e(1.5,1.78)-e(2.05,2.4))
+        a=path([(.26,R.home)]+[(.26+.4*(i+1)/len(R.out),m) for i,m in enumerate(R.out)]+[(.95,inside(R.meet,O))],t) if t<.95 else inside(old,O*(1-e(.95,1.2)))
+        at(R.a,a); show(R.a,t<(1.4 if R.hinge else 1.2)); show(R.b,1.5<t)
+        if t>1.5: at(R.b,inside(S['next'][0].matrix_world,0) if t<1.62 else path([(1.62,inside(R.now,0)),(1.92,inside(R.now,O))]+[(1.92+.5*(i+1)/len(R.out),m) for i,m in enumerate(reversed(R.out))]+[(2.66,R.home)],t))
     else: at(R.a,R.lift(e(.75,1.5)-e(2.0,2.8),t))
     if t>=R.len-.001: S['now'][0].matrix_world=R.place[-1]
     C.view_layer.update()
@@ -66,10 +85,11 @@ def flying(R,ups,deep,slot=Matrix.Identity(4)):
     """how what is played gets out of the player: places above it (cm), standing as it stood"""
     h=R.home; q=h.to_quaternion().to_matrix().to_4x4(); l=h.to_translation()/U; R.out=[Matrix.Translation(Vector((l.x+x,l.y+y,l.z+z))*U)@q for x,y,z in ups]; R.deep=deep; R.slot=slot; R.one=False
 class Room:
-    len=3.1; open=staticmethod(lambda k:0); one=False
+    len=3.1; open=staticmethod(lambda k:0); one=False; hinge=0; axis=(1,0,0); far=OUT
 def usual(R,lean=80,ledge=2.1,back=77):
     R.meet=P(24,-16,34,64,0,-5); R.over=P(48,-9,24,28,0,-11); R.step=P(-54,2,9,78,0,8)@P(0,15.7,0)
-STAND=(-36,19); 
+def ledge(m,x,y,w,z=2.1,d=7.5,turn=6.9): slab(w,d,z,m,.5,.25,at=(x,y,0),rot=(0,0,rad(turn)))
+def on(x,y,h,z=2.1,lean=78,turn=6.9): return P(x,y,0,0,0,turn)@P(0,-1.2,z,lean)@P(0,h/2+.05,0)
 def stand(z,lean=80,off=-.4): return P(-36,19,0,0,0,6.9)@P(0,-1.55,z,lean)@P(0,15.7,off)
 def leaning(x,y=37,lean=77): return P(x,y,0,0,0,9)@P(0,-7.6,.1,lean)@P(0,15.7,0)
 def sun(at,to,w,power,color,bars,spread=60,k=.42,**kw):
