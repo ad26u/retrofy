@@ -5,6 +5,7 @@ import * as K from './pro.mjs';
 import { caseMaker } from './cases.mjs';
 import { shelfPose, SHELF_FEEL } from '../shelfLayout.mjs';
 import { colorFor } from '../eras.mjs';
+import { liveIn, VIEW } from './home.mjs';
 const { THREE, RoundedBoxGeometry, std, phy, rr, ext, slab, lathe, put, grp, many, tex, print, F, brush, wood, studio, clamp, eout } = K;
 
 const U = 10;                    // px per unit at scale 1
@@ -21,7 +22,7 @@ const settleOut = u => 1 - Math.pow(1 - clamp(u), 3.6);
 function board(theme) {
   const g = new THREE.Group(), L = 330, D = FRONT - BACK, ZC = (FRONT + BACK) / 2, brass = std({ color: 0xe0b562, metalness: 1, roughness: .24 }), chrome = std({ color: 0xc4c8d4, metalness: 1, roughness: .16 });
   // a board with rounded front edges: its cross-section pulled along the wall
-  const bar = (h, r, mat, y = 0) => { const s = rr(D, h, r); const m = ext(s, L, .01, 1, 10).translate(0, 0, -L / 2).rotateY(Math.PI / 2); return put(g, m, mat, [0, y - h / 2, ZC]); };
+  const bar = (h, r, mat, y = 0) => { const s = rr(D, h, r); const m = ext(s, L, .01, 1, 10).translate(0, 0, -L / 2).rotateY(Math.PI / 2); mat.dispose(); return put(g, m, new THREE.ShadowMaterial({ opacity: .42 }), [0, y - h / 2, ZC], null, false).receiveShadow = true; };   // the board itself is in the wall's picture; here it only takes the songs' shadows
   const sign = (x, y, z, w, h, r, d, mat, draw, b = .12) => { const q = grp(g, [x, y, z]); put(q, ext(rr(w, h, r), d, b, 5), mat); print(q, w - .4, h - .3, draw, [0, 0, d + .012]); return q; };
   const word = (c, w, h, ink, size, gap = .5, font = F, weight = 700) => { c.fillStyle = ink; c.font = `${weight} ${size}px ${font}`; c.textAlign = 'center'; c.letterSpacing = `${gap}px`; c.fillText('RETROFY', w / 2 + gap / 2, h / 2 + .04); };
   let H = 4, gloss = 0;
@@ -30,21 +31,18 @@ function board(theme) {
     const s = sign(0, -H / 2, FRONT, 15, 2.7, .3, .3, brass, (c, a, b) => { c.shadowColor = 'rgba(255,240,200,.8)'; c.shadowOffsetY = 1.5; word(c, a, b, '#4a2f0c', 1.35, .75, '"DM Serif Display", Georgia, serif', 400); });
     many(s, lathe([[0, 0], [.26, 0], [.22, .12], [0, .16]], 20).rotateX(Math.PI / 2), std({ color: 0xa87a30, metalness: 1, roughness: .3 }), 2, (o, i) => o.position.set(i ? 6.7 : -6.7, 0, .3));
   } else if (theme === 'y2k') {
-    H = 1.7; gloss = .5; bar(H, .5, phy({ color: 0xbfeee6, roughness: .03, transparent: true, opacity: .42, clearcoat: 1, clearcoatRoughness: .01 }));
-    const edge = put(g, new RoundedBoxGeometry(L, .34, .2, 2, .1), std({ color: 0x1f8f86, emissive: 0x4fe0cf, emissiveIntensity: .5, roughness: .2 }), [0, -H / 2, FRONT - .03], null, false); edge.renderOrder = 2;
-    for (const x of [-38, 38]) { put(g, new RoundedBoxGeometry(2.6, 9, 1.2, 4, .5), chrome, [x, -H - 3.6, BACK + 3]); put(g, new RoundedBoxGeometry(2.2, .8, D - 5, 4, .35), chrome, [x, -H - .5, ZC]); }
+    H = 3.4; gloss = .3; bar(H, .9, phy({ color: 0xbfeee6, roughness: .03, transparent: true, opacity: .42, clearcoat: 1, clearcoatRoughness: .01 }));
     sign(0, -H - 2.6, FRONT - 2.4, 18.4, 3, 1.45, .9, phy({ color: 0xf6eaff, metalness: .9, roughness: .12, iridescence: 1, iridescenceIOR: 1.6 }), (c, a, b) => word(c, a, b, '#4b2a92', 1.5, .45, 'Syne, Arial, sans-serif', 800), .4);
     for (const x of [-7, 7]) put(g, new THREE.CylinderGeometry(.11, .11, 1.7, 12), chrome, [x, -H - .6, FRONT - 2], null, false);
   } else if (theme === 'aero') {
-    H = 2.8; gloss = .3; bar(H, 1.2, phy({ color: 0xffffff, roughness: .08, clearcoat: 1, clearcoatRoughness: .02 }));
-    put(g, new RoundedBoxGeometry(L, .3, .5, 2, .14), std({ color: 0x0a4a80, emissive: 0x49c6ff, emissiveIntensity: 2 }), [0, -H - .05, FRONT - 2.4], null, false);
+    H = 3.4; gloss = .26; bar(H, 1.2, phy({ color: 0xffffff, roughness: .08, clearcoat: 1, clearcoatRoughness: .02 }));
     sign(0, -H - 2.2, FRONT - 1.6, 16.6, 3, 1.48, 1, phy({ color: 0x1287ea, roughness: .08, clearcoat: 1, clearcoatRoughness: .01, sheen: .5 }), (c, a, b) => word(c, a, b, '#fff', 1.35, .7, '"Nunito Sans", Arial, sans-serif', 800), .46);
   } else if (theme === 'tokyo') {
-    H = 2.6; bar(H, .5, phy({ ...wood('oak', { rep: [1 / 62, 1 / 62], depth: .7 }), roughness: .95, clearcoat: .15, clearcoatRoughness: .35, envMapIntensity: .8 }));
+    H = 3.4; gloss = .12; bar(H, .5, phy({ ...wood('oak', { rep: [1 / 62, 1 / 62], depth: .7 }), roughness: .95, clearcoat: .15, clearcoatRoughness: .35, envMapIntensity: .8 }));
     const s = sign(0, -H - 2.3, FRONT - 2, 16, 3, .16, .22, std({ color: 0xfbf7ee, roughness: .8 }), (c, a, b) => { c.fillStyle = '#d2321f'; c.beginPath(); c.roundRect(.7, .5, 1.75, 1.75, .28); c.fill(); c.fillStyle = '#fff'; c.font = '700 1.2px serif'; c.textAlign = 'center'; c.fillText('音', 1.58, 1.42); c.translate(1.2, 0); word(c, a, b, '#26231d', 1.25, .6, '"Zen Maru Gothic", sans-serif', 700); }, .05);
     for (const x of [-6.6, 6.6]) put(s, new THREE.CylinderGeometry(.07, .07, 1.6, 10), brass, [x, 2, .1], null, false);
   } else {
-    H = 2.4; gloss = .42; bar(H, .8, phy({ color: 0x0a0b0d, roughness: .05, clearcoat: 1, clearcoatRoughness: .01, envMapIntensity: .22 }));
+    H = 3; gloss = .12; bar(H, .8, phy({ color: 0x0a0b0d, roughness: .05, clearcoat: 1, clearcoatRoughness: .01, envMapIntensity: .22 }));
     sign(0, -H - 1.9, FRONT - 1.6, 14.4, 2.5, .5, .4, phy({ color: 0xe9ebee, metalness: 1, roughness: .34, roughnessMap: brush(), anisotropy: .6 }), (c, a, b) => word(c, a, b, '#3a3d42', 1.1, .62));
   }
   return { g, H, gloss };
@@ -60,9 +58,10 @@ export function createShelfView(host, { below = () => 0 } = {}) {
   const key = new THREE.DirectionalLight(0xfff1df, 1.8); key.position.set(-34, 74, 66); key.castShadow = true; key.shadow.mapSize.set(4096, 1536);
   Object.assign(key.shadow.camera, { left: -90, right: 90, top: 70, bottom: -46, near: 10, far: 190 }); key.shadow.radius = 5; key.shadow.bias = -.0004; key.shadow.normalBias = .04; scene.add(key);
   const rim = new THREE.DirectionalLight(0xe4eeff, .8); rim.position.set(60, 40, -30); scene.add(rim);
+  liveIn(R, scene, { key, rim, changed: () => { plank?.g.traverse(m => { if (m.material?.envMap) m.material.envMap = scene.environment; }); redraw(); } });
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(400, 120), new THREE.ShadowMaterial({ opacity: .16 })); wall.position.set(0, 30, BACK - 1);
   // the shadow on the wall fades out below the board, so it never ends in a line
-  wall.material.onBeforeCompile = q => { q.vertexShader = q.vertexShader.replace('void main() {', 'varying float wy;\nvoid main() {\nwy = position.y + 30.;'); q.fragmentShader = q.fragmentShader.replace('void main() {', 'varying float wy;\nvoid main() {').replace('opacity * (', 'opacity * smoothstep( -24., -7., wy ) * ('); };
+  wall.material.onBeforeCompile = q => { q.vertexShader = q.vertexShader.replace('void main() {', 'varying float wy;\nvoid main() {\nwy = position.y + 30.;'); q.fragmentShader = q.fragmentShader.replace('void main() {', 'varying float wy;\nvoid main() {').replace('opacity * (', 'opacity * smoothstep( -3., 3., wy ) * ('); };
   wall.receiveShadow = true; room.add(wall);
 
   K.onPhoto(() => redraw());
@@ -79,6 +78,8 @@ export function createShelfView(host, { below = () => 0 } = {}) {
   function size(scale) {
     k = scale; const r = host.getBoundingClientRect(); if (!r.width) return;
     w = r.width; h = Math.round(Math.max(r.bottom + 60 * k, below() || 0)); top = r.top + r.height * .752;       // the board's top, where the drawn shelf had it
+    // the wall's picture was taken from exactly here: same eye, same board
+    const px = U * k, st = document.body.style, W = Math.max(VIEW.w * px, w); st.setProperty('--home-w', `${W}px`); st.setProperty('--home-h', `${(VIEW.up + VIEW.down) * px}px`); st.setProperty('--home-x', `${r.left + w / 2 - W / 2}px`); st.setProperty('--home-y', `${top - VIEW.up * px}px`);
     canvas.style.height = `${h}px`; canvas.style.top = `${-r.top}px`;
     R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); R.setSize(w, h, false);
     const pr = R.getPixelRatio(); mirror.setSize(Math.ceil(w * pr / 2), Math.ceil(h * pr / 2)); sheen.material.uniforms.size.value.set(w * pr, h * pr);
@@ -171,7 +172,7 @@ export function createShelfView(host, { below = () => 0 } = {}) {
     room.visible = false; songs.scale.y = -1; R.shadowMap.autoUpdate = false; R.setRenderTarget(mirror); R.setClearColor(0, 0); R.clear(); R.render(scene, cam);
     under.forEach(o => { o.visible = true; }); songs.scale.y = 1; room.visible = true; R.shadowMap.autoUpdate = true; R.setRenderTarget(null);
   }
-  function draw() { const dark = document.body.classList.contains('dark'); const dim = theme === 'tokyo' ? .62 : 1; key.intensity = dark ? 1.05 * dim : 1.8; scene.environmentIntensity = dark ? .42 * dim : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if ((deal || out) && blur) smear(blur); else paint(); }
+  function draw() { if (scene.userData.home) { wall.material.opacity = .2; look(last.tx, last.ty); pose(last); reflect(); if ((deal || out) && blur) smear(blur); else paint(); return; } const dark = document.body.classList.contains('dark'); const dim = theme === 'tokyo' ? .62 : 1; key.intensity = dark ? 1.05 * dim : 1.8; scene.environmentIntensity = dark ? .42 * dim : .9; wall.material.opacity = dark ? .3 : .16; look(last.tx, last.ty); pose(last); reflect(); if ((deal || out) && blur) smear(blur); else paint(); }
 
   // Motion blur, the way a camera does it: several moments inside one frame, averaged.
   const N = 6; let blur = null, kit = null;
@@ -206,7 +207,7 @@ export function createShelfView(host, { below = () => 0 } = {}) {
   return {
     canvas,
     get dealing() { return !!deal; },
-    setTheme(t) { if (t === theme) return; home(); clear(); letGo(); maker?.dispose(); theme = t; maker = caseMaker(t); if (plank) { room.remove(plank.g); dispose(plank.g); } plank = board(t); room.add(plank.g); plank.g.traverse(m => { if (m.material?.envMapIntensity < 1) m.material.envMap = scene.environment; }); key.color.set({ vinyls: 0xffeed8, tokyo: 0xfff3e2 }[t] || 0xf6f9ff); },
+    setTheme(t) { if (t === theme) return; home(); clear(); letGo(); maker?.dispose(); theme = t; maker = caseMaker(t); if (plank) { room.remove(plank.g); dispose(plank.g); } plank = board(t); room.add(plank.g); plank.g.traverse(m => { if (m.material?.metalness > .5) { m.material.envMap = scene.environment; m.material.envMapIntensity = 3.2; } else if (m.material?.envMapIntensity < 1) m.material.envMap = scene.environment; }); key.color.set({ vinyls: 0xffeed8, tokyo: 0xfff3e2 }[t] || 0xf6f9ff); },
     setItems(list, { grow = false } = {}) { items = list; away = false; if (!grow) clear(); else for (const [i, c] of cases) if (items[i] !== c.track) { c.dispose(); cases.delete(i); } },
     resize(scale) { size(scale); if (last) redraw(); },
     markPlaying(uri) { playing = uri; if (last) redraw(); },

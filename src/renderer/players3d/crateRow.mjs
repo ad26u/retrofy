@@ -6,6 +6,7 @@
 // stand in takes the mouse, through plain buttons laid over each crate (also what the keyboard reaches).
 import { THREE, spring } from './kit.mjs';
 import { studio, onPhoto } from './pro.mjs';
+import { liveIn } from './home.mjs';
 import { buildCrate } from './crateParts.mjs';
 
 export const PAGE = 3;
@@ -40,6 +41,7 @@ export function createCrateRow(host, { onPick = () => {}, onPage = () => {} } = 
   key.shadow.radius = 6; key.shadow.bias = -.0005; key.shadow.normalBias = .3;
   scene.add(key);
   const rim = new THREE.DirectionalLight(0xe4eeff, .9); rim.position.set(60, 70, -120); scene.add(rim);
+  liveIn(renderer, scene, { key, rim, changed: () => wake() });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.ShadowMaterial({ opacity: .22 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 1000);

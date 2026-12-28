@@ -4,6 +4,7 @@
 // so changing era is instant. In focus mode the player's own buttons, keys, lids and doors work.
 import { THREE, spring } from './kit.mjs';
 import { studio, contactTex, clamp, onPhoto } from './pro.mjs';
+import { liveIn } from './home.mjs';
 import { createRoomView, ROOM_OF } from './roomView.mjs';
 
 const BUILDERS = {
@@ -49,6 +50,7 @@ export function createStage(host, { roomView = createRoomView } = {}) {
   key.shadow.radius = 5; key.shadow.bias = -.0003; key.shadow.normalBias = .05;
   scene.add(key);
   const rim = new THREE.DirectionalLight(0xe4eeff, .9); rim.position.set(46, 38, -46); scene.add(rim);
+  liveIn(renderer, scene, { key, rim, changed: () => wake() });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShadowMaterial({ opacity: .24 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const soft = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: contactTex(), transparent: true, depthWrite: false }));
@@ -123,7 +125,7 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     if (!dev) return;
     // each player says where to stand; a narrower box stands further back
     const v = dev.view; frameFit = { R: v.dist * Math.max(1, 1.42 / camera.aspect), look: new THREE.Vector3(...v.look) };
-    soft.scale.set(v.foot[0] * 1.3, v.foot[1] * 1.4, 1); key.color.set(v.cool ? 0xffffff : 0xfff1df);
+    soft.scale.set(v.foot[0] * 1.3, v.foot[1] * 1.4, 1); if (!scene.userData.home) key.color.set(v.cool ? 0xffffff : 0xfff1df);
   }
   function size() {
     const w = host.clientWidth, h = host.clientHeight;
@@ -149,7 +151,7 @@ export function createStage(host, { roomView = createRoomView } = {}) {
     if (window.devicePixelRatio !== dpr) { dpr = window.devicePixelRatio; size(); }   // the page zoom changed (big screens)
     const t = now / 1000;
     const dark = document.body.classList.contains('dark');
-    key.intensity = dark ? 1.15 : 1.75; scene.environmentIntensity = dark ? .52 : .9; soft.material.opacity = dark ? 1 : .85;
+    if (!scene.userData.home) { key.intensity = dark ? 1.15 : 1.75; scene.environmentIntensity = dark ? .52 : .9; } soft.material.opacity = dark ? 1 : .85;
     ground.material.opacity = dark ? .42 : .24;
     // the lean from deviceLife (degrees in CSS vars) turns into a small turn of the camera
     const cs = host.style;

@@ -89,5 +89,16 @@ test('every room has all its pictures and a whole change of song', () => {
     const last = info.frames.at(-1).q, rest = info.rest.q, near = (a, b) => a.flat().forEach((v, i) => expect(Math.abs(v - b.flat()[i]), era).toBeLessThan(.02));
     near(last.now, rest.top); near(last.next, rest.now); near(last.new, rest.next);
   }
-  for (const e of Object.values(ROOM_OF)) for (const m of ['day', 'night']) for (const k of ['wall', 'table']) expect(fs.existsSync(`src/renderer/sets/${e}-${m}-${k}.webp`), `${e}-${m}-${k}`).toBe(true);
+});
+
+// ---------- the everyday view ----------
+import { readHdr, lightOf } from '../../src/renderer/players3d/home.mjs';
+test('the shelf has its wall, table and light for every era, by day and by night', () => {
+  for (const e of Object.values(ROOM_OF)) for (const m of ['day', 'night']) {
+    for (const k of ['wall.webp', 'desk.webp', 'env.hdr', ...(e === 'tokyo' ? ['cover.webp'] : [])]) expect(fs.existsSync(`src/renderer/home/${e}-${m}-${k}`), `${e}-${m}-${k}`).toBe(true);
+    const b = fs.readFileSync(`src/renderer/home/${e}-${m}-env.hdr`), p = readHdr(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+    expect(p.w).toBe(p.h * 2); expect(p.px.every(v => v >= 0 && Number.isFinite(v))).toBe(true); expect(Math.max(...p.px.subarray(0, 4000))).toBeGreaterThan(0);
+    expect(lightOf(e, m === 'night').front[1]).toBeGreaterThan(0);
+  }
+  expect(() => readHdr(new ArrayBuffer(5000))).toThrow();
 });

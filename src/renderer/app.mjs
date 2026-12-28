@@ -19,6 +19,7 @@ import { deck } from './deckController.mjs';
 import { devicesFor } from './deck.mjs';
 import { eraOf, ERA } from './eras.mjs';
 import { startMotes } from './motes.mjs';
+import { createHomeRain } from './players3d/homeRain.mjs';
 import { attachLife } from './deviceLife.mjs';
 import { createDig } from './digView.mjs';
 import { nextTheme, THEMES, THEME_NAMES } from './theme.mjs';
@@ -174,6 +175,8 @@ setHooks({
 });
 attachLife($('deck'), $('library'));
 startMotes($('motes'), { visible: () => $('library').classList.contains('on') });
+// Tokyo's window behind the shelf rains for real, and holds still while the song does.
+if (canRun3D()) { const rain = createHomeRain($('sky')), run = () => rain.setPlaying($('lyrics').classList.contains('run')); new MutationObserver(run).observe($('lyrics'), { attributes: true, attributeFilter: ['class'] }); run(); }
 dig = createDig({
   shelf: () => stackApi(),
   tracks: () => libState.tracks,

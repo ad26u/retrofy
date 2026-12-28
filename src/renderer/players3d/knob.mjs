@@ -1,6 +1,7 @@
 // The volume knob that stands next to the player, one look per era, with a lit ring for the level.
 // Turn it by dragging (up or around), with the mouse wheel, or with the arrow keys once it has focus.
 import * as K from './pro.mjs';
+import { liveIn } from './home.mjs';
 const { THREE, RoundedBoxGeometry, TAU, std, phy, lathe, inn, polar, put, grp, many, slab, print, wood, brush, studio, icon, FLAT, F } = K;
 
 const A0 = Math.PI * 1.25, SWEEP = Math.PI * 1.5;   // the dial runs from about 7 o'clock round to 5 o'clock
@@ -61,6 +62,7 @@ export function createKnob(host, { onTurn = () => {} } = {}) {
   const key = new THREE.DirectionalLight(0xfff1df, 1.8); key.position.set(-30, 80, 40); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 200 }); key.shadow.radius = 5;
   scene.add(key);
+  liveIn(renderer, scene, { key, changed: () => draw() });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: .25 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const camera = new THREE.PerspectiveCamera(26, 1, 1, 500);
